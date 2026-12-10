@@ -48,7 +48,7 @@
 
 
   /* ================= MARCA (GCI por padrão; cada rede pode ter cores e logo próprias) ================= */
-  var MARCA_PADRAO = { cor: '#0D2036', destaque: '#BFA146', logo: 'gci-simbolo.svg', rede: false };
+  var MARCA_PADRAO = { cor: '#0D2036', destaque: '#BFA146', logo: 'gci-simbolo.png', rede: false };
   var MARCA = MARCA_PADRAO;
   function lum(hex) { var n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
   function aplicarMarca(rede) {
@@ -143,7 +143,7 @@
   /* ================= LOGIN ================= */
   TELAS.login = function () {
     var nome = (S.boot && S.boot.sistema && S.boot.sistema.nome) || 'Checklist de Visitas';
-    render('<main class="centro"><div class="card login"><img class="logo' + (MARCA.logo && MARCA.logo !== 'gci-simbolo.svg' ? '' : ' badge') + '" src="' + esc(MARCA.logo || 'gci-simbolo.svg') + '" alt="" /><h1>' + esc(nome) + '</h1><p class="mut">Entre com seu e-mail e o PIN de 6 números.</p>' +
+    render('<main class="centro"><div class="card login"><img class="logo' + (MARCA.logo && MARCA.logo !== 'gci-simbolo.png' ? '' : ' badge') + '" src="' + esc(MARCA.logo || 'gci-simbolo.png') + '" alt="" /><h1>' + esc(nome) + '</h1><p class="mut">Entre com seu e-mail e o PIN de 6 números.</p>' +
       '<label>E-mail<input id="lg-email" type="email" autocomplete="username" autocapitalize="off" /></label>' +
       '<label>PIN<input id="lg-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></label>' +
       '<button class="btn grande" data-act="entrar">Entrar</button><p class="erro" id="lg-erro"></p>' +
