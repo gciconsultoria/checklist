@@ -46,7 +46,30 @@
   window.App.esc = esc; window.App.fmtNota = fmtNota; window.App.toast = toast; window.App.modal = modal; window.App.fechar = fechar;
   window.App.confirmar = confirmar; window.App.dataBR = dataBR; window.App.corClasse = corClasse; window.App.hoje = hoje;
 
+
+  /* ================= MARCA (GCI por padrão; cada rede pode ter cores e logo próprias) ================= */
+  var MARCA_PADRAO = { cor: '#0D2036', destaque: '#BFA146', logo: 'gci-simbolo.svg', rede: false };
+  var MARCA = MARCA_PADRAO;
+  function lum(hex) { var n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+  function aplicarMarca(rede) {
+    var m = MARCA_PADRAO;
+    if (rede && (rede.corPrimaria || rede.corDestaque || rede.logoUrl)) {
+      m = { cor: rede.corPrimaria || MARCA_PADRAO.cor, destaque: rede.corDestaque || MARCA_PADRAO.destaque, logo: rede.logoUrl || '', rede: true };
+    }
+    MARCA = m;
+    var st = document.getElementById('marca-css');
+    if (!st) { st = document.createElement('style'); st.id = 'marca-css'; document.head.appendChild(st); }
+    var on = lum(m.destaque) > .35 ? '#0D2036' : '#ffffff';
+    var lk = lum(m.cor) > .6 ? '#222222' : m.cor;
+    st.textContent = ':root{--az:' + m.cor + ';--ac:' + m.destaque + ';--onac:' + on + ';--lk:' + lk + ';--az2:' + lk + '}@media (prefers-color-scheme:dark){:root{--lk:' + m.destaque + ';--az2:' + m.destaque + '}}';
+    var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', m.cor);
+    
+  }
+  function logoTopo() { return MARCA.logo ? '<img class="logo-t" src="' + esc(MARCA.logo) + '" alt="" />' : ''; }
+  var MARCA_RODAPE = '<p class="marca centro-t">Sistema por <b>GCI</b> Consultoria Intelligence</p>';
+
   function render(html, depois) {
+    if (S.boot) { aplicarMarca(S.boot.rede); idb.put('kv', 'marca', S.boot.rede && MARCA.rede ? S.boot.rede : null).catch(function () { }); }
     var y = window.scrollY;
     app.innerHTML = html;
     if (depois) depois();
@@ -63,7 +86,7 @@
     var pend = S.fila.length;
     if (pend) chips += '<span class="chip sync">' + pend + ' a enviar</span>';
     return '<header class="topo">' + (voltar ? '<button class="ico" data-act="voltar" data-h="' + esc(voltar) + '" aria-label="Voltar">‹</button>' : '') +
-      '<div class="tit">' + esc(titulo) + '</div><div class="chips">' + chips + '</div>' +
+      logoTopo() + '<div class="tit">' + esc(titulo) + '</div><div class="chips">' + chips + '</div>' +
       (S.boot ? '<button class="ico" data-act="conta" aria-label="Conta">☰</button>' : '') + '</header>';
   }
   window.App.topo = topo;
@@ -120,11 +143,11 @@
   /* ================= LOGIN ================= */
   TELAS.login = function () {
     var nome = (S.boot && S.boot.sistema && S.boot.sistema.nome) || 'Checklist de Visitas';
-    render('<main class="centro"><div class="card login"><div class="logo">✔</div><h1>' + esc(nome) + '</h1><p class="mut">Entre com seu e-mail e o PIN de 6 números.</p>' +
+    render('<main class="centro"><div class="card login"><img class="logo' + (MARCA.logo && MARCA.logo !== 'gci-simbolo.svg' ? '' : ' badge') + '" src="' + esc(MARCA.logo || 'gci-simbolo.svg') + '" alt="" /><h1>' + esc(nome) + '</h1><p class="mut">Entre com seu e-mail e o PIN de 6 números.</p>' +
       '<label>E-mail<input id="lg-email" type="email" autocomplete="username" autocapitalize="off" /></label>' +
       '<label>PIN<input id="lg-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></label>' +
       '<button class="btn grande" data-act="entrar">Entrar</button><p class="erro" id="lg-erro"></p>' +
-      (S.online ? '' : '<p class="aviso">Sem internet. O primeiro acesso precisa de conexão.</p>') + '</div></main>');
+      (S.online ? '' : '<p class="aviso">Sem internet. O primeiro acesso precisa de conexão.</p>') + MARCA_RODAPE + '</div></main>');
   };
   ACOES.entrar = function () {
     var email = $('#lg-email').value.trim(), pin = $('#lg-pin').value.trim();
@@ -154,7 +177,7 @@
       '<button class="btn sec bloco" data-act="trocar-pin">Trocar PIN</button>' +
       (S.instalar ? '<button class="btn sec bloco" data-act="instalar">Instalar app no celular</button>' : '') +
       '<button class="btn sec bloco" data-act="sync-agora">Sincronizar agora</button>' +
-      '<button class="btn sec bloco" data-act="sair">Sair</button><p class="mut peq">Versão ' + esc(S.boot.sistema.versao) + '</p>');
+      '<button class="btn sec bloco" data-act="sair">Sair</button><p class="mut peq">Versão ' + esc(S.boot.sistema.versao) + '</p>' + MARCA_RODAPE);
   };
   ACOES['trocar-pin'] = function () { trocarPinModal(false); };
   ACOES.instalar = function () { if (S.instalar) { S.instalar.prompt(); S.instalar = null; fechar(); } };
@@ -526,8 +549,8 @@
   /* ================= INÍCIO ================= */
   function iniciar() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
-    Promise.all([idb.get('kv', 'session'), idb.get('kv', 'boot'), atualizarLocal()]).then(function (r) {
-      S.sess = r[0] || null; S.boot = r[1] || null;
+    Promise.all([idb.get('kv', 'session'), idb.get('kv', 'boot'), atualizarLocal(), idb.get('kv', 'marca')]).then(function (r) {
+      S.sess = r[0] || null; S.boot = r[1] || null; if (!S.boot && r[3]) aplicarMarca(r[3]);
       rota();
       if (S.sess && navigator.onLine) sincronizar();
     });
