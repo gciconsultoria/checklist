@@ -263,6 +263,7 @@
   }
 
   function homeGestao() {
+    if (window.App.homeDiretor) return window.App.homeDiretor();
     var b = S.boot;
     render('<main>' + topo(b.sistema.nome) + '<h2>Olá, ' + esc(b.user.nome) + '</h2><button class="btn grande bloco" data-act="ir" data-h="/painel">Painel de acompanhamento</button><button class="btn sec grande bloco" data-act="ir" data-h="/admin">Cadastros e personalização</button><button class="btn sec bloco" data-act="ir" data-h="/pendencias">Pendências abertas (' + b.pendencias.length + ')</button><h2>Últimas visitas</h2>' + (b.historico.length ? b.historico.slice(0, 10).map(cartaoHistorico).join('') : '<p class="mut">Nenhuma visita registrada ainda.</p>') + rodape() + '</main>');
   }

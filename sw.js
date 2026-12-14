@@ -1,6 +1,6 @@
 /* Service worker: guarda o app para abrir sem internet e envia a fila em segundo plano. */
-var CACHE = 'checklist-shell-v5';
-var ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'score.js', 'config.js', 'admin.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'gci-simbolo.png', 'logo-gci.png', 'logo-gci-original.png', 'logos/logo-completa-para-fundo-azul.png', 'logos/logo-completa-para-fundo-claro.png', 'logos/simbolo-para-fundo-azul.png', 'logos/simbolo-para-fundo-claro.png'];
+var CACHE = 'checklist-shell-v6';
+var ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'score.js', 'config.js', 'admin.js', 'diretor.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'gci-simbolo.png', 'logo-gci.png', 'logo-gci-original.png', 'logos/logo-completa-para-fundo-azul.png', 'logos/logo-completa-para-fundo-claro.png', 'logos/simbolo-para-fundo-azul.png', 'logos/simbolo-para-fundo-claro.png'];
 importScripts('config.js', 'core.js');
 
 self.addEventListener('install', function (e) {
