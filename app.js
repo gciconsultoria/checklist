@@ -426,7 +426,6 @@
     var motivos = d.rede.motivosNA;
     var o = '<main>' + topo(bl.nome, '/visita/' + d.id);
     if (bl.glossario) o += '<details class="gloss"><summary>O que avaliar neste bloco</summary><p>' + esc(bl.glossario) + '</p></details>';
-    o += '<div class="card"><b>Bloco inteiro como N/A</b><div class="linha"><select id="na-motivo">' + motivos.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '</select><button class="btn sec" data-act="bloco-na" data-b="' + bl.id + '">Aplicar</button></div></div>';
     var abertas = pendenciasAbertasDa(d.unidadeId).reduce(function (m, x) { m[x.itemId] = x; return m; }, {});
     its.forEach(function (i) {
       var r = d.respostas[i.id], erro = '';
@@ -452,11 +451,6 @@
     if (r.resp !== 'N/A') r.motivo = '';
     if (r.resp === 'Conforme' || r.resp === 'N/A') { /* mantém fotos e obs, mas não exige */ }
     salvarDraft().then(function () { rota(); });
-  };
-  ACOES['bloco-na'] = function (el) {
-    var d = S.cur, bl = d.checklist.blocos.filter(function (x) { return x.id === el.dataset.b; })[0], mot = $('#na-motivo').value;
-    efetivoItens_(bl, d.tipo).forEach(function (i) { var r = d.respostas[i.id]; r.resp = 'N/A'; r.motivo = mot; });
-    salvarDraft().then(function () { toast('Bloco marcado como N/A.'); rota(); });
   };
   ACOES['del-foto'] = function (el) {
     var r = S.cur.respostas[el.dataset.i]; r.fotos = r.fotos.filter(function (f) { return f !== el.dataset.f; });
