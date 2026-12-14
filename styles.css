@@ -56,3 +56,14 @@ div.item-lista{cursor:default}.item-lista .lnk{flex:1;text-align:left;background
 .sel,.seg input:checked+*{accent-color:var(--ac)}
 input[type=checkbox],input[type=radio]{accent-color:var(--ac)}
 .logo.badge{width:84px;height:84px;padding:16px;background:var(--az);border-bottom:4px solid var(--ac);border-radius:18px}
+
+.nota.good{color:#4f9a2b}
+.login-marca{background:var(--az);border-bottom:4px solid var(--ac);border-radius:14px;padding:18px 20px;margin:0 auto 14px}.login-marca img{display:block;width:100%;max-width:240px;height:auto;margin:0 auto}
+.btn.sel{background:var(--bd);color:var(--tx)}
+.card.pend.venc{border-left:4px solid var(--crit)}.card.pend .plano{background:#f4f6fa;border-radius:8px;padding:6px 8px;margin:6px 0}
+.badge-pend{background:#fff3d6;border:1px solid #f1d18a;color:#6b4500;border-radius:8px;padding:6px 8px;margin:6px 0;font-size:13px}
+.item .ver{font-size:13px;color:var(--mut);margin:4px 0}.item .crit b,.item .ver b{color:var(--tx)}
+a.btn{display:block;text-decoration:none;text-align:center;box-sizing:border-box}
+label.btn{cursor:pointer;text-align:center}
+.modal .fotos{margin:8px 0}
+.login .btn.grande{display:block;width:100%}

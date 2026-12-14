@@ -7,7 +7,9 @@ function efetivoItens_(bloco, tipo) {
 function classificarNota(nota, rede) {
   if (nota === null || nota === undefined) return '';
   var p = Number(rede.faixaPadrao), a = Number(rede.faixaAtencao), c = Number(rede.faixaCorrecao);
+  var bo = Number(rede.faixaBoa);
   if (nota >= p) return 'Padrão';
+  if (bo > 0 && bo < p && nota >= bo) return 'Boa operação';
   if (nota >= a) return 'Atenção';
   if (nota >= c) return 'Correção necessária';
   return 'Crítico';

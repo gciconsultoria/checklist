@@ -9,7 +9,7 @@
   var ENUM = { Ativo: SN, Ativa: SN, Pontua: SN, ExigeFotoSeNC: SN, Resumida: SN, FormatoLista: ['rodovia', 'urbano', 'misto'] };
   var LONGOS = { Glossario: 1, Criterio: 1, Descricao: 1, Escopo: 1, MotivosNA: 1, EmailsCopia: 1, Atributos: 1, Texto: 1, Valor: 1 };
   var AJUDA = {
-    FaixaPadrao: 'Nota mínima para "Padrão" (ex.: 90)', FaixaAtencao: 'Nota mínima para "Atenção" (ex.: 75)', FaixaCorrecao: 'Nota mínima para "Correção necessária" (ex.: 60). Abaixo disso é "Crítico"',
+    FaixaPadrao: 'Nota mínima para "Padrão" (ex.: 90)', FaixaBoa: 'Nota mínima para "Boa operação" (opcional, entre Padrão e Atenção; ex.: 80)', FaixaAtencao: 'Nota mínima para "Atenção" (ex.: 75)', FaixaCorrecao: 'Nota mínima para "Correção necessária" (ex.: 60). Abaixo disso é "Crítico"',
     ValorExige: 'Valor de "Exige melhorias" no cálculo (0 a 1). Padrão 0,5', MotivosNA: 'Um motivo por linha. Aparecem nas respostas N/A', EmailsCopia: 'E-mails que recebem todo relatório da rede (separe por vírgula)',
     DiasAvisoFimMes: 'Quantos dias antes do fim do mês o aviso começa (ex.: 5)', MinCompletasMes: 'Visitas completas mínimas por unidade no mês (ex.: 1)', Atributos: 'O que a unidade TEM, separado por ";" (ex.: food;cigarro;automotivo;trocaoleo)',
     AtributoDependente: 'Se preenchido (ex.: food), o bloco vira N/A automático nas unidades que não têm esse atributo', RegraConversaoPct: 'Sempre em % (ex.: 25)', RaioMetros: 'Raio de geolocalização da visita (ex.: 300)',
@@ -108,7 +108,8 @@
       return Promise.all(tarefas).then(function () { return res; });
     }).then(function (res) {
       fechar();
-      if (res.pin) modal('<h3>Usuário criado</h3><p>PIN inicial: <b class="pin">' + res.pin + '</b></p><p class="mut">O PIN também foi enviado por e-mail. A pessoa troca no primeiro acesso.</p><button class="btn" data-act="fechar">Ok</button>');
+      if (res.aguardandoLiberacao) modal('<h3>Usuário cadastrado</h3><p>O acesso ainda <b>não foi enviado</b>: a rede está aguardando a liberação da GCI. O PIN é gerado e enviado no momento da liberação.</p><button class="btn" data-act="fechar">Ok</button>');
+      else if (res.pin) modal('<h3>Usuário criado</h3><p>PIN inicial: <b class="pin">' + res.pin + '</b></p><p class="mut">O PIN também foi enviado por e-mail. A pessoa troca no primeiro acesso.</p><button class="btn" data-act="fechar">Ok</button>');
       else toast('Salvo.');
       return carregar(t).then(function (r) { listar(r, ''); });
     }).catch(function (e) { $('#frm-e').textContent = e.offline ? 'Sem conexão.' : (e.erro || 'Erro ao salvar.'); });
@@ -119,7 +120,7 @@
     Core.chamar('adminDelete', { tabela: t, row: row }).then(function () { fechar(); toast('Excluído.'); return carregar(t).then(function (x) { listar(x, ''); }); }).catch(function (e) { $('#frm-e').textContent = e.erro || 'Sem conexão.'; });
   };
   AC['tb-pin'] = function (el) {
-    Core.chamar('adminResetPin', { email: el.dataset.e }).then(function (r) { modal('<h3>Novo PIN</h3><p><b class="pin">' + r.pin + '</b></p><p class="mut">Enviado também por e-mail ao usuário.</p><button class="btn" data-act="fechar">Ok</button>'); }).catch(erro);
+    Core.chamar('adminResetPin', { email: el.dataset.e }).then(function (r) { if (r.aguardandoLiberacao) return modal('<h3>Aguardando liberação</h3><p>A rede ainda não foi liberada. O PIN será enviado na liberação.</p><button class="btn" data-act="fechar">Ok</button>'); modal('<h3>Novo PIN</h3><p><b class="pin">' + r.pin + '</b></p><p class="mut">Enviado também por e-mail ao usuário.</p><button class="btn" data-act="fechar">Ok</button>'); }).catch(erro);
   };
 
   /* ---------- importação por colagem (Excel/Sheets) ---------- */
@@ -221,4 +222,30 @@
     }).catch(function (e) { render('<main>' + topo('Painel de acompanhamento', '/') + '<p class="erro">' + (e.offline ? 'Esta tela precisa de internet.' : esc(e.erro)) + '</p></main>'); });
   };
   AC.mes = function (el) { painelEst.mes = mesMais(painelEst.mes, Number(el.dataset.n)); T.painel(); };
+
+  /* ===== Liberação e envios (só desenvolvedor) ===== */
+  T.liberacao = function () {
+    var redeId = 'COMP';
+    render('<main>' + topo('Liberação e envios', '/') + '<p class="mut">Carregando…</p></main>');
+    Core.chamar('liberacaoInfo', { redeId: redeId }).then(function (r) {
+      var porCargo = {}; r.usuarios.forEach(function (u) { (porCargo[u.cargo] = porCargo[u.cargo] || []).push(u); });
+      var o = '<main>' + topo('Liberação e envios', '/') + '<div class="card"><b>' + esc(r.rede.nome) + '</b><p>Envio de e-mails reais: <b>' + (r.rede.envioAtivo ? 'ATIVO' : 'PAUSADO') + '</b></p><button class="btn ' + (r.rede.envioAtivo ? 'sec' : '') + '" data-act="lib-envio" data-v="' + (r.rede.envioAtivo ? '0' : '1') + '" data-r="' + esc(r.rede.id) + '">' + (r.rede.envioAtivo ? 'Pausar envios' : 'Ativar envios da rede') + '</button><p class="mut peq">Enquanto pausado, nenhum relatório, lembrete ou acesso sai para pessoas da rede.</p></div>';
+      Object.keys(porCargo).forEach(function (c) {
+        var pend = porCargo[c].filter(function (u) { return !u.enviadoEm; });
+        o += '<h2>' + esc(c) + ' (' + porCargo[c].length + ')</h2>' + porCargo[c].map(function (u) { return '<div class="item-lista"><div><b>' + esc(u.nome) + '</b><div class="mut peq">' + esc(u.email) + '</div></div><span class="tag ' + (u.enviadoEm ? '' : 'warn') + '">' + (u.enviadoEm ? 'acesso enviado' : 'aguardando') + '</span></div>'; }).join('');
+        if (c !== 'Gerente de Unidade' && pend.length) o += '<button class="btn bloco" data-act="lib-acessos" data-r="' + esc(r.rede.id) + '" data-c="' + esc(c) + '">Enviar acesso: ' + esc(c) + ' (' + pend.length + ')</button>';
+      });
+      render(o + '</main>');
+    }).catch(function (e) { render('<main>' + topo('Liberação e envios', '/') + '<p class="erro">' + esc(e.erro || 'Sem conexão') + '</p></main>'); });
+  };
+  AC['lib-envio'] = function (el) {
+    A.confirmar(el.dataset.v === '1' ? 'Ativar envios?' : 'Pausar envios?', el.dataset.v === '1' ? 'A partir de agora relatórios e lembretes saem para as pessoas reais da rede.' : 'Nada mais será enviado às pessoas da rede.', 'Confirmar', function () {
+      Core.chamar('definirEnvio', { redeId: el.dataset.r, ativo: el.dataset.v === '1' }).then(function () { T.liberacao(); }).catch(function (e) { toast(e.erro || 'Sem conexão', 'erro'); });
+    });
+  };
+  AC['lib-acessos'] = function (el) {
+    A.confirmar('Enviar acessos?', 'Cada pessoa de "' + el.dataset.c + '" ainda sem acesso receberá agora um e-mail com e-mail de login e PIN.', 'Enviar agora', function () {
+      Core.chamar('liberarAcessos', { redeId: el.dataset.r, cargos: [el.dataset.c] }).then(function (r) { toast(r.enviados.length + ' acesso(s) enviado(s).'); T.liberacao(); }).catch(function (e) { toast(e.erro || 'Sem conexão', 'erro'); });
+    });
+  };
 })();

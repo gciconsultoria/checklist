@@ -10,7 +10,7 @@
   /* ---------- utilidades ---------- */
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fmtNota(n) { return n === null || n === undefined || n === '' || isNaN(n) ? '–' : (Math.round(Number(n) * 10) / 10).toFixed(1).replace('.', ',') + '%'; }
-  function corClasse(c) { return c === 'Padrão' ? 'ok' : c === 'Atenção' ? 'warn' : c === 'Correção necessária' ? 'bad' : c === 'Crítico' ? 'crit' : 'mut'; }
+  function corClasse(c) { return c === 'Padrão' ? 'ok' : c === 'Boa operação' ? 'good' : c === 'Atenção' ? 'warn' : c === 'Correção necessária' ? 'bad' : c === 'Crítico' ? 'crit' : 'mut'; }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function hoje(d) { d = d || new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
   function hora() { var d = new Date(); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
@@ -48,13 +48,13 @@
 
 
   /* ================= MARCA (GCI por padrão; cada rede pode ter cores e logo próprias) ================= */
-  var MARCA_PADRAO = { cor: '#0D2036', destaque: '#BFA146', logo: 'gci-simbolo.png', rede: false };
+  var MARCA_PADRAO = { cor: '#0D2036', destaque: '#BFA146', logo: 'gci-simbolo.png', simbolo: '', rede: false };
   var MARCA = MARCA_PADRAO;
   function lum(hex) { var n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
   function aplicarMarca(rede) {
     var m = MARCA_PADRAO;
     if (rede && (rede.corPrimaria || rede.corDestaque || rede.logoUrl)) {
-      m = { cor: rede.corPrimaria || MARCA_PADRAO.cor, destaque: rede.corDestaque || MARCA_PADRAO.destaque, logo: rede.logoUrl || '', rede: true };
+      m = { cor: rede.corPrimaria || MARCA_PADRAO.cor, destaque: rede.corDestaque || MARCA_PADRAO.destaque, logo: rede.logoUrl || '', simbolo: rede.simboloUrl || '', nome: rede.nome || '', rede: true };
     }
     MARCA = m;
     var st = document.getElementById('marca-css');
@@ -65,7 +65,8 @@
     var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', m.cor);
     
   }
-  function logoTopo() { return MARCA.logo ? '<img class="logo-t" src="' + esc(MARCA.logo) + '" alt="" />' : ''; }
+  function logoTopo() { var l = MARCA.simbolo || MARCA.logo; return l ? '<img class="logo-t" src="' + esc(l) + '" alt="" />' : ''; }
+  function redeLink() { var m = /[?&]rede=([A-Za-z0-9_-]+)/.exec(location.search); return m ? m[1].toUpperCase() : ''; }
   var MARCA_RODAPE = '<p class="marca centro-t">Sistema por <b>GCI</b> Consultoria Intelligence</p>';
 
   function render(html, depois) {
@@ -143,20 +144,36 @@
   /* ================= LOGIN ================= */
   TELAS.login = function () {
     var nome = (S.boot && S.boot.sistema && S.boot.sistema.nome) || 'Checklist de Visitas';
-    render('<main class="centro"><div class="card login"><img class="logo' + (MARCA.logo && MARCA.logo !== 'gci-simbolo.png' ? '' : ' badge') + '" src="' + esc(MARCA.logo || 'gci-simbolo.png') + '" alt="" /><h1>' + esc(nome) + '</h1><p class="mut">Entre com seu e-mail e o PIN de 6 números.</p>' +
+    var marcaRede = MARCA.rede && MARCA.logo;
+    render('<main class="centro"><div class="card login">' + (marcaRede ? '<div class="login-marca"><img src="' + esc(MARCA.logo) + '" alt="' + esc(MARCA.nome || '') + '" /></div>' : '<img class="logo badge" src="gci-simbolo.png" alt="" />') + '<h1>' + esc(nome) + '</h1><p class="mut">Entre com seu e-mail e o PIN de 6 números.</p>' +
       '<label>E-mail<input id="lg-email" type="email" autocomplete="username" autocapitalize="off" /></label>' +
       '<label>PIN<input id="lg-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></label>' +
       '<button class="btn grande" data-act="entrar">Entrar</button><p class="erro" id="lg-erro"></p>' +
       (S.online ? '' : '<p class="aviso">Sem internet. O primeiro acesso precisa de conexão.</p>') + MARCA_RODAPE + '</div></main>');
+    esquentar();
   };
+  /* Acorda o servidor (Apps Script frio) e busca a marca da rede enquanto a pessoa digita o login */
+  function esquentar() {
+    if (!navigator.onLine) return;
+    var id = redeLink();
+    Core.chamar('marca', { rede: id }, true).then(function (m) {
+      if (!m || (S.sess && S.boot)) return;
+      idb.put('kv', 'marca', m).catch(function () { });
+      var antes = MARCA.cor + MARCA.logo;
+      aplicarMarca(m);
+      if (antes !== MARCA.cor + MARCA.logo && !S.sess && !/\/(aceite)/.test(location.hash) && !$('#lg-email').value) TELAS.login();
+    }).catch(function () { });
+  }
   ACOES.entrar = function () {
     var email = $('#lg-email').value.trim(), pin = $('#lg-pin').value.trim();
     if (!email || !pin) { $('#lg-erro').textContent = 'Informe e-mail e PIN.'; return; }
     $('#lg-erro').textContent = 'Entrando…';
     Core.chamar('login', { email: email, pin: pin }, true).then(function (r) {
-      return idb.put('kv', 'session', { token: r.token, email: email.toLowerCase() }).then(function () { S.sess = { token: r.token, email: email }; return Core.atualizarBoot(); }).then(function (b) {
-        S.boot = b; return atualizarLocal();
-      }).then(function () { if (S.boot.user.pinTrocar) trocarPinModal(true); rota(); Core.processQueue(); });
+      S.sess = { token: r.token, email: email };
+      var pBoot = r.boot ? Promise.resolve(r.boot) : Core.atualizarBoot();
+      return idb.put('kv', 'session', { token: r.token, email: email.toLowerCase() }).then(function () { return pBoot; }).then(function (b) {
+        S.boot = b; return Promise.all([idb.put('kv', 'boot', b), atualizarLocal()]);
+      }).then(function () { if (S.boot.user.pinTrocar || r.pinTrocar) trocarPinModal(true); rota(); Core.processQueue(); });
     }).catch(function (e) { $('#lg-erro').textContent = e.offline ? 'Sem conexão com o servidor.' : (e.erro || 'Erro ao entrar.'); });
   };
   function trocarPinModal(obrigatorio) {
@@ -172,7 +189,7 @@
   ACOES.conta = function () {
     var u = S.boot.user;
     var extra = '';
-    if (papel() === 'master' || papel() === 'dev') extra += '<button class="btn sec bloco" data-act="ir" data-h="/painel">Painel de acompanhamento</button><button class="btn sec bloco" data-act="ir" data-h="/admin">Cadastros e personalização</button>';
+    if (papel() === 'master' || papel() === 'dev') extra += '<button class="btn sec bloco" data-act="ir" data-h="/painel">Painel de acompanhamento</button><button class="btn sec bloco" data-act="ir" data-h="/admin">Cadastros e personalização</button>' + (S.boot.rede && S.boot.rede.pastaDriveUrl ? '<a class="btn sec bloco" target="_blank" rel="noopener" href="' + esc(S.boot.rede.pastaDriveUrl) + '">Pasta da rede no Drive</a>' : '') + (papel() === 'dev' ? '<button class="btn sec bloco" data-act="ir" data-h="/liberacao">Liberação e envios</button>' : '');
     modal('<h3>' + esc(u.nome) + '</h3><p class="mut">' + esc(u.cargo) + ' · ' + esc(u.email) + '</p>' + extra +
       '<button class="btn sec bloco" data-act="trocar-pin">Trocar PIN</button>' +
       (S.instalar ? '<button class="btn sec bloco" data-act="instalar">Instalar app no celular</button>' : '') +
@@ -278,22 +295,88 @@
       '<label>Responsável da unidade acompanhou?<select id="nv-ac"><option>Sim</option><option>Parcial</option><option>Não</option></select></label>' +
       '<p class="mut peq" id="nv-gps">A localização do aparelho será registrada ao iniciar.</p><button class="btn grande bloco" data-act="iniciar-visita">Iniciar visita</button></div></main>');
   };
+  function pendenciasAbertasDa(unId) {
+    var resolvidas = {};
+    S.fila.filter(function (q) { return q.tipo === 'pendencia'; }).forEach(function (q) { resolvidas[q.payload.pendenciaId] = true; });
+    return S.boot.pendencias.filter(function (x) { return x.unidadeId === unId && !resolvidas[x.id]; });
+  }
   ACOES['iniciar-visita'] = function (el) {
-    el.disabled = true; el.textContent = 'Obtendo localização…';
-    var b = S.boot, un = b.unidades.filter(function (u) { return u.id === $('#nv-un').value; })[0];
-    var tipo = $('input[name=nv-tipo]:checked').value, ac = $('#nv-ac').value;
+    var un0 = $('#nv-un').value, tipo0 = $('input[name=nv-tipo]:checked').value, ac0 = $('#nv-ac').value;
+    S.revisao = S.revisao && S.revisao.un === un0 ? S.revisao : { un: un0, marcadas: {} };
+    S.novo = { un: un0, tipo: tipo0, ac: ac0 };
+    if (pendenciasAbertasDa(un0).length && !S.revisao.concluida) return ir('/antes');
+    comecarVisita(el, un0, tipo0, ac0);
+  };
+  function comecarVisita(el, unId, tipo, ac) {
+    if (el) { el.disabled = true; el.textContent = 'Obtendo localização…'; }
+    S.revisao = null;
+    var b = S.boot, un = b.unidades.filter(function (u) { return u.id === unId; })[0];
     gps().then(function (pos) {
       var cl = JSON.parse(JSON.stringify(b.checklist));
       var motNA = (b.rede.motivosNA.filter(function (m) { return /não tem a frente/i.test(m); })[0]) || b.rede.motivosNA[0];
       var d = { id: Core.uuid(), unidadeId: un.id, unidadeNome: un.nome, tipo: tipo, cargo: b.user.cargo, versao: cl.versao, data: hoje(), horaInicio: hora(), horaFim: '', lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, prec: pos ? pos.prec : null, acompanhou: ac, obsGeral: '', respostas: {}, acoes: {}, status: 'Rascunho', checklist: cl, unidade: un, rede: b.rede, criadoEm: Date.now() };
       cl.blocos.forEach(function (bl) {
-        var depende = bl.atributo && un.atributos.indexOf(bl.atributo.toLowerCase()) < 0;
-        bl.itens.forEach(function (i) { d.respostas[i.id] = depende ? { resp: 'N/A', motivo: motNA, obs: '', fotos: [] } : { resp: '', obs: '', motivo: '', fotos: [] }; });
+        var depBloco = bl.atributo && un.atributos.indexOf(bl.atributo.toLowerCase()) < 0;
+        bl.itens.forEach(function (i) { var depende = depBloco || (i.atributo && un.atributos.indexOf(i.atributo.toLowerCase()) < 0); d.respostas[i.id] = depende ? { resp: 'N/A', motivo: motNA, obs: '', fotos: [] } : { resp: '', obs: '', motivo: '', fotos: [] }; });
       });
       S.cur = d;
       return salvarDraft().then(atualizarLocal).then(function () { ir('/visita/' + d.id); });
     });
+  }
+
+  /* ---- antes de abrir o checklist: olhar o que ficou pendente na visita anterior ---- */
+  function vencida(x) { return x.prazo && x.prazo < hoje() ? Math.round((new Date(hoje()) - new Date(x.prazo)) / 86400000) : 0; }
+  function cartaoPend(x, modo) {
+    var v = vencida(x), mar = S.revisao && S.revisao.marcadas[x.id];
+    var o = '<div class="card pend' + (v ? ' venc' : '') + '"><div><b>' + esc(x.codigo) + '</b> ' + esc(x.descricao) + ' <span class="tag ' + (x.resposta === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(x.resposta) + '</span></div><div class="mut peq">' + esc(x.obs) + '</div>';
+    if (x.plano) o += '<div class="plano peq"><b>Plano:</b> ' + esc(x.plano) + '<br><b>Responsável:</b> ' + esc(x.responsavel) + ' · <b>prazo</b> ' + dataBR(x.prazo) + (v ? ' <span class="tag bad">vencido há ' + v + ' dia(s)</span>' : '') + '</div>';
+    o += '<div class="linha"><button class="btn" data-act="validar-pend" data-id="' + esc(x.id) + '">✔ Corrigido: validar</button>';
+    if (modo === 'antes') o += '<button class="btn sec' + (mar === 'aberta' ? ' sel' : '') + '" data-act="manter-pend" data-id="' + esc(x.id) + '">' + (mar === 'aberta' ? '✓ Segue aberta' : 'Ainda aberta') + '</button>';
+    return o + '</div></div>';
+  }
+  TELAS.antes = function () {
+    if (!S.novo) return ir('/nova');
+    var lista = pendenciasAbertasDa(S.novo.un), un = S.boot.unidades.filter(function (u) { return u.id === S.novo.un; })[0] || { nome: '' };
+    var marc = S.revisao ? S.revisao.marcadas : {};
+    var faltam = lista.filter(function (x) { return !marc[x.id]; }).length;
+    var o = '<main>' + topo('Antes de começar', '/nova') + '<div class="alerta forte"><b>' + esc(un.nome) + ' tem ' + lista.length + ' ponto(s) da visita anterior sem validação.</b><br>Confira cada um no local: se foi corrigido, valide (pode anexar foto); se não, marque "ainda aberta".</div>';
+    o += lista.map(function (x) { return cartaoPend(x, 'antes'); }).join('');
+    o += '<button class="btn grande bloco" data-act="seguir-visita"' + (faltam ? ' disabled' : '') + '>' + (faltam ? 'Falta analisar ' + faltam + ' ponto(s)' : 'Iniciar o checklist') + '</button></main>';
+    render(o);
   };
+  ACOES['manter-pend'] = function (el) { S.revisao.marcadas[el.dataset.id] = 'aberta'; rota(); };
+  ACOES['seguir-visita'] = function (el) { S.revisao.concluida = true; var n = S.novo; comecarVisita(el, n.un, n.tipo, n.ac); };
+
+  /* ---- validação da correção, com foto da câmera ou da galeria ---- */
+  var VAL = { fotos: [] };
+  ACOES['validar-pend'] = function (el) {
+    var id = el.dataset.id; VAL = { id: id, fotos: [] };
+    modal('<h3>Validar correção</h3><p class="mut">Confirme que o ponto foi corrigido. A foto é opcional, mas ajuda a comprovar.</p><div id="vl-fotos" class="fotos"></div>' +
+      '<div class="linha"><label class="btn sec">📷 Tirar foto<input type="file" accept="image/*" capture="environment" data-act-change="val-foto" hidden></label><label class="btn sec">🖼 Da galeria<input type="file" accept="image/*" multiple data-act-change="val-foto" hidden></label></div>' +
+      '<label>Observação (opcional)<textarea id="pd-obs" rows="3" placeholder="O que foi feito"></textarea></label><div class="linha"><button class="btn sec" data-act="cancelar-val">Cancelar</button><button class="btn" id="pd-ok">Validar</button></div>', { fixo: true });
+    $('#pd-ok').addEventListener('click', confirmarValidacao);
+  };
+  ACOES['cancelar-val'] = function () { VAL.fotos.forEach(function (f) { idb.del('fotos', f); }); VAL = { fotos: [] }; fechar(); };
+  function addFotosVal(input) {
+    var arquivos = Array.prototype.slice.call(input.files); if (!arquivos.length) return;
+    Promise.all(arquivos.map(function (f) { return comprimir(f).then(function (b) { var fid = Core.uuid(); return idb.put('fotos', fid, b).then(function () { VAL.fotos.push(fid); S.urls[fid] = URL.createObjectURL(b); }); }); })).then(function () {
+      $('#vl-fotos').innerHTML = VAL.fotos.map(function (f) { return '<span class="foto"><img src="' + S.urls[f] + '" alt="foto"></span>'; }).join('');
+    }).catch(function () { toast('Não foi possível ler a foto.', 'erro'); });
+    input.value = '';
+  }
+  function confirmarValidacao() {
+    var id = VAL.id, fotos = VAL.fotos.slice(), obs = $('#pd-obs').value.trim();
+    var pd = S.boot.pendencias.filter(function (x) { return x.id === id; })[0]; if (!pd) return fechar();
+    $('#pd-ok').disabled = true;
+    var n = 0, ops = fotos.map(function (fid) { return { tipo: 'foto', ts: Date.now() + (n++), payload: { fotoId: fid, visitaId: 'VAL-' + id, itemId: pd.itemId, unidadeId: pd.unidadeId, data: hoje(), validacao: true } }; });
+    ops.push({ tipo: 'pendencia', ts: Date.now() + n + 1, payload: { pendenciaId: id, obs: obs } });
+    fechar();
+    ops.reduce(function (p, op) { return p.then(function () { return Core.enfileirar(op); }); }, Promise.resolve()).then(function () {
+      S.boot.pendencias = S.boot.pendencias.filter(function (x) { return x.id !== id; }); idb.put('kv', 'boot', S.boot);
+      if (S.revisao) delete S.revisao.marcadas[id];
+      return atualizarLocal();
+    }).then(function () { toast('Correção validada.'); rota(); sincronizar(); });
+  }
 
   function carregarDraft(id) {
     if (S.cur && S.cur.id === id) return Promise.resolve(S.cur);
@@ -344,10 +427,11 @@
     var o = '<main>' + topo(bl.nome, '/visita/' + d.id);
     if (bl.glossario) o += '<details class="gloss"><summary>O que avaliar neste bloco</summary><p>' + esc(bl.glossario) + '</p></details>';
     o += '<div class="card"><b>Bloco inteiro como N/A</b><div class="linha"><select id="na-motivo">' + motivos.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '</select><button class="btn sec" data-act="bloco-na" data-b="' + bl.id + '">Aplicar</button></div></div>';
+    var abertas = pendenciasAbertasDa(d.unidadeId).reduce(function (m, x) { m[x.itemId] = x; return m; }, {});
     its.forEach(function (i) {
       var r = d.respostas[i.id], erro = '';
       var exigeObs = r.resp === 'Não conforme' || r.resp === 'Exige melhorias';
-      o += '<section class="item" data-i="' + esc(i.id) + '"><div class="cod">' + esc(i.codigo) + ' <span class="peso">peso ' + i.peso + '</span></div><div class="desc">' + esc(i.descricao) + '</div>' + (i.criterio ? '<div class="crit">' + esc(i.criterio) + '</div>' : '');
+      o += '<section class="item" data-i="' + esc(i.id) + '"><div class="cod">' + esc(i.codigo) + ' <span class="peso">peso ' + i.peso + '</span></div><div class="desc">' + esc(i.descricao) + '</div>' + (abertas[i.id] ? '<div class="badge-pend">⚠ Ficou ' + esc(abertas[i.id].resposta.toLowerCase()) + ' na visita anterior: ' + esc(abertas[i.id].obs) + '</div>' : '') + (i.verificar ? '<div class="ver"><b>Como verificar:</b> ' + esc(i.verificar) + '</div>' : '') + (i.criterio ? '<div class="crit"><b>Conforme quando:</b> ' + esc(i.criterio) + '</div>' : '');
       o += '<div class="resp">' + BTN.map(function (x) { return '<button class="r-' + x[1] + (r.resp === x[0] ? ' sel' : '') + '" data-act="resp" data-i="' + esc(i.id) + '" data-v="' + x[0] + '">' + x[0] + '</button>'; }).join('') + '</div>';
       if (r.resp === 'N/A') o += '<select data-bind="motivo" data-i="' + esc(i.id) + '"><option value="">Motivo do N/A…</option>' + motivos.map(function (m) { return '<option' + (r.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>';
       if (exigeObs) o += '<textarea rows="2" placeholder="Observação (obrigatória)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
@@ -448,24 +532,11 @@
       var ps = lista.filter(function (x) { return x.unidadeId === u.id; }); if (!ps.length) return;
       o += '<h2>' + esc(u.nome) + '</h2>';
       ps.forEach(function (x) {
-        o += '<div class="card"><div><b>' + esc(x.codigo) + '</b> ' + esc(x.descricao) + ' <span class="tag ' + (x.resposta === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(x.resposta) + '</span></div><div class="mut peq">' + esc(x.obs) + ' · aberta em ' + dataBR(x.abertaEm) + '</div>' +
-          (papel() !== 'unidade' ? '<button class="btn sec" data-act="concluir-pend" data-id="' + esc(x.id) + '">Marcar como resolvida</button>' : '') + '</div>';
+        o += papel() !== 'unidade' ? cartaoPend(x, 'lista') : '<div class="card"><div><b>' + esc(x.codigo) + '</b> ' + esc(x.descricao) + ' <span class="tag ' + (x.resposta === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(x.resposta) + '</span></div><div class="mut peq">' + esc(x.obs) + ' · aberta em ' + dataBR(x.abertaEm) + '</div>' + (x.plano ? '<div class="plano peq"><b>Plano:</b> ' + esc(x.plano) + ' · prazo ' + dataBR(x.prazo) + '</div>' : '') + '</div>';
       });
     });
     render(o + '</main>');
   };
-  ACOES['concluir-pend'] = function (el) {
-    var id = el.dataset.id;
-    modal('<h3>Encerrar pendência</h3><p class="mut">Descreva o que foi feito (opcional). Não exige nova visita nem localização.</p><textarea id="pd-obs" rows="3"></textarea><div class="linha"><button class="btn sec" data-act="fechar">Cancelar</button><button class="btn" id="pd-ok">Concluir</button></div>');
-    $('#pd-ok').addEventListener('click', function () {
-      var obs = $('#pd-obs').value.trim(); fechar();
-      Core.enfileirar({ tipo: 'pendencia', payload: { pendenciaId: id, obs: obs } }).then(function () {
-        S.boot.pendencias = S.boot.pendencias.filter(function (x) { return x.id !== id; }); idb.put('kv', 'boot', S.boot);
-        return atualizarLocal();
-      }).then(function () { toast('Pendência encerrada.'); rota(); sincronizar(); });
-    });
-  };
-
   /* ================= DETALHE DE VISITA / ACEITE ================= */
   TELAS.detalhe = function (p) {
     var id = p[0], v = S.boot.historico.filter(function (x) { return x.visitaId === id; })[0];
@@ -520,6 +591,7 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.dataset && el.dataset.actChange === 'add-foto') return addFotos(el);
+    if (el.dataset && el.dataset.actChange === 'val-foto') return addFotosVal(el);
   });
   document.addEventListener('input', function (e) {
     var el = e.target, bind = el.dataset && el.dataset.bind; if (!bind || !S.cur) return;
@@ -535,9 +607,10 @@
   /* ================= SINCRONIA ================= */
   function sincronizar(avisar) {
     if (!navigator.onLine) { if (avisar) toast('Sem internet no momento.', 'erro'); return Promise.resolve(); }
+    var antes = JSON.stringify(S.boot) + S.fila.length;
     return Core.processQueue().then(atualizarLocal).then(function () {
       if (S.sess) return Core.atualizarBoot().then(function (b) { S.boot = b; }).catch(function (e) { if (e.auth) { S.sess = null; idb.del('kv', 'session'); } });
-    }).then(function () { if (avisar) toast('Sincronizado.'); if (!/\/(visita|admin|nova)/.test(location.hash)) rota(); });
+    }).then(function () { if (avisar) toast('Sincronizado.'); if (!/\/(visita|admin|nova|antes|liberacao)/.test(location.hash) && (avisar || antes !== JSON.stringify(S.boot) + S.fila.length)) rota(); });
   }
   window.addEventListener('online', function () { S.online = true; sincronizar(); });
   window.addEventListener('offline', function () { S.online = false; if (!/\/(visita|admin|nova)/.test(location.hash)) rota(); });
@@ -550,7 +623,9 @@
   function iniciar() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
     Promise.all([idb.get('kv', 'session'), idb.get('kv', 'boot'), atualizarLocal(), idb.get('kv', 'marca')]).then(function (r) {
-      S.sess = r[0] || null; S.boot = r[1] || null; if (!S.boot && r[3]) aplicarMarca(r[3]);
+      S.sess = r[0] || null; S.boot = r[1] || null;
+      var id = redeLink();
+      if (!S.boot && r[3] && (!id || String(r[3].redeId).toUpperCase() === id)) aplicarMarca(r[3]);
       rota();
       if (S.sess && navigator.onLine) sincronizar();
     });
