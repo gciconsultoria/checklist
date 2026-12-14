@@ -59,11 +59,10 @@ function validarVisita(checklist, tipo, respostas, acoes, fotos) {
       if (!r || !r.resp) { erros.push({ bloco: b.id, item: i.id, msg: rot + ': sem resposta' }); return; }
       if (r.resp === 'Não conforme') {
         temAchado = true;
-        if (!r.obs || !String(r.obs).trim()) erros.push({ bloco: b.id, item: i.id, msg: rot + ': Não conforme exige observação' });
         if (i.foto && !((fotos || {})[i.id] > 0)) erros.push({ bloco: b.id, item: i.id, msg: rot + ': Não conforme exige ao menos 1 foto' });
       } else if (r.resp === 'Exige melhorias') {
         temAchado = true;
-        if (!r.obs || !String(r.obs).trim()) erros.push({ bloco: b.id, item: i.id, msg: rot + ': Exige melhorias pede observação' });
+        if (!r.obs || !String(r.obs).trim()) erros.push({ bloco: b.id, item: i.id, msg: rot + ': Exige melhorias precisa de uma observação (o que melhorar)' });
       } else if (r.resp === 'N/A') {
         if (!r.motivo) erros.push({ bloco: b.id, item: i.id, msg: rot + ': N/A exige motivo' });
       }

@@ -67,3 +67,9 @@ a.btn{display:block;text-decoration:none;text-align:center;box-sizing:border-box
 label.btn{cursor:pointer;text-align:center}
 .modal .fotos{margin:8px 0}
 .login .btn.grande{display:block;width:100%}
+.btn.falta,.add-foto.falta{border-color:#b91c1c;color:#b91c1c}
+textarea.em-obs{width:100%;margin-top:6px}
+textarea.falta{border-color:#b91c1c;background:#fff5f5}
+.modal-box .resp{margin:10px 0}
+.modal-box{max-height:90vh;overflow:auto}
+.modal-box .btn.grande{display:block;width:100%;margin-top:12px}

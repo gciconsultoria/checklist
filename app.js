@@ -429,11 +429,11 @@
     var abertas = pendenciasAbertasDa(d.unidadeId).reduce(function (m, x) { m[x.itemId] = x; return m; }, {});
     its.forEach(function (i) {
       var r = d.respostas[i.id], erro = '';
-      var exigeObs = r.resp === 'Não conforme' || r.resp === 'Exige melhorias';
+      var exigeObs = r.resp === 'Não conforme';
       o += '<section class="item" data-i="' + esc(i.id) + '"><div class="cod">' + esc(i.codigo) + ' <span class="peso">peso ' + i.peso + '</span></div><div class="desc">' + esc(i.descricao) + '</div>' + (abertas[i.id] ? '<div class="badge-pend">⚠ Ficou ' + esc(abertas[i.id].resposta.toLowerCase()) + ' na visita anterior: ' + esc(abertas[i.id].obs) + '</div>' : '') + (i.verificar ? '<div class="ver"><b>Como verificar:</b> ' + esc(i.verificar) + '</div>' : '') + (i.criterio ? '<div class="crit"><b>Conforme quando:</b> ' + esc(i.criterio) + '</div>' : '');
       o += '<div class="resp">' + BTN.map(function (x) { return '<button class="r-' + x[1] + (r.resp === x[0] ? ' sel' : '') + '" data-act="resp" data-i="' + esc(i.id) + '" data-v="' + x[0] + '">' + x[0] + '</button>'; }).join('') + '</div>';
       if (r.resp === 'N/A') o += '<select data-bind="motivo" data-i="' + esc(i.id) + '"><option value="">Motivo do N/A…</option>' + motivos.map(function (m) { return '<option' + (r.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>';
-      if (exigeObs) o += '<textarea rows="2" placeholder="Observação (obrigatória)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
+      if (exigeObs) o += '<textarea rows="2" placeholder="Observação (opcional)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
       if (r.resp && r.resp !== 'N/A') {
         var obrig = r.resp === 'Não conforme' && i.foto;
         o += '<div class="fotos">' + (r.fotos || []).map(function (f) { return '<span class="foto"><img data-foto="' + f + '" alt="foto"><button data-act="del-foto" data-i="' + esc(i.id) + '" data-f="' + f + '" aria-label="Remover foto">×</button></span>'; }).join('') +
@@ -445,6 +445,37 @@
     o += '<div class="linha nav">' + (ant ? '<button class="btn sec" data-act="ir" data-h="/visita/' + d.id + '/b/' + ant.id + '">‹ Anterior</button>' : '<span></span>') + (prox ? '<button class="btn" data-act="ir" data-h="/visita/' + d.id + '/b/' + prox.id + '">Próximo ›</button>' : '<button class="btn" data-act="ir" data-h="/visita/' + d.id + '/revisar">Revisar</button>') + '</div></main>';
     render(o);
   }
+  /* ---- corrigir um ponto que impede o envio, sem sair da tela de revisão ---- */
+  function achaItem(d, iid) { var r = null; d.checklist.blocos.forEach(function (b) { b.itens.forEach(function (i) { if (i.id === iid) r = { i: i, b: b }; }); }); return r; }
+  function reabrirCorrecao() { if (S.corr && S.cur) abrirCorrecao(S.corr); }
+  function abrirCorrecao(iid) {
+    var d = S.cur, x = achaItem(d, iid); if (!x) return;
+    S.corr = iid;
+    var i = x.i, r = d.respostas[iid], motivos = d.rede.motivosNA || [];
+    var h = '<h3>' + esc(i.codigo) + ' – ' + esc(i.descricao) + '</h3><div class="mut peq">' + esc(x.b.nome) + '</div>' + (i.verificar ? '<div class="ver peq"><b>Como verificar:</b> ' + esc(i.verificar) + '</div>' : '');
+    h += '<div class="resp">' + BTN.map(function (b) { return '<button class="r-' + b[1] + (r.resp === b[0] ? ' sel' : '') + '" data-act="resp-c" data-i="' + esc(iid) + '" data-v="' + b[0] + '">' + b[0] + '</button>'; }).join('') + '</div>';
+    if (r.resp === 'N/A') h += '<select data-bind="motivo" data-i="' + esc(iid) + '"><option value="">Motivo do N/A…</option>' + motivos.map(function (m) { return '<option' + (r.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>';
+    if (r.resp === 'Exige melhorias') h += '<textarea rows="3" placeholder="O que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(iid) + '">' + esc(r.obs) + '</textarea>';
+    if (r.resp === 'Não conforme') h += '<textarea rows="2" placeholder="Observação (opcional)" data-bind="obs" data-i="' + esc(iid) + '">' + esc(r.obs) + '</textarea>';
+    if (r.resp && r.resp !== 'N/A') {
+      var obrig = r.resp === 'Não conforme' && i.foto, tem = (r.fotos || []).length;
+      h += '<div class="fotos">' + (r.fotos || []).map(function (f) { return '<span class="foto"><img data-foto="' + f + '" alt="foto"><button data-act="del-foto" data-i="' + esc(iid) + '" data-f="' + f + '" aria-label="Remover foto">×</button></span>'; }).join('') + '</div>' +
+        '<div class="linha"><label class="btn sec' + (obrig && !tem ? ' falta' : '') + '">📷 ' + (obrig && !tem ? 'Tirar foto (obrigatória)' : 'Tirar foto') + '<input type="file" accept="image/*" capture="environment" data-act-change="add-foto" data-i="' + esc(iid) + '" hidden></label><label class="btn sec">🖼 Da galeria<input type="file" accept="image/*" multiple data-act-change="add-foto" data-i="' + esc(iid) + '" hidden></label></div>';
+    }
+    h += '<button class="btn grande" data-act="fechar-corr">Pronto</button>';
+    modal(h, { fixo: true }); carregarFotos();
+  }
+  ACOES.corrigir = function (el) { abrirCorrecao(el.dataset.i); };
+  ACOES['fechar-corr'] = function () { S.corr = null; fechar(); rota(); };
+  ACOES['resp-c'] = function (el) {
+    var d = S.cur, r = d.respostas[el.dataset.i];
+    r.resp = r.resp === el.dataset.v ? '' : el.dataset.v;
+    if (r.resp !== 'N/A') r.motivo = '';
+    salvarDraft().then(function () { rota(); abrirCorrecao(el.dataset.i); });
+  };
+  ACOES['foco-bloco'] = function (el) {
+    var c = document.querySelector('[data-b="' + el.dataset.b + '"][data-f="descricao"]'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); }
+  };
   ACOES.resp = function (el) {
     var d = S.cur, r = d.respostas[el.dataset.i];
     r.resp = r.resp === el.dataset.v ? '' : el.dataset.v;
@@ -454,19 +485,19 @@
   };
   ACOES['del-foto'] = function (el) {
     var r = S.cur.respostas[el.dataset.i]; r.fotos = r.fotos.filter(function (f) { return f !== el.dataset.f; });
-    idb.del('fotos', el.dataset.f); salvarDraft().then(rota);
+    idb.del('fotos', el.dataset.f); salvarDraft().then(function () { rota(); reabrirCorrecao(); });
   };
   function addFotos(input) {
     var d = S.cur, r = d.respostas[input.dataset.i], arquivos = Array.prototype.slice.call(input.files);
     if (!arquivos.length) return;
     Promise.all(arquivos.map(function (f) { return comprimir(f).then(function (b) { var id = Core.uuid(); return idb.put('fotos', id, b).then(function () { r.fotos.push(id); }); }); }))
-      .then(salvarDraft).then(rota).catch(function () { toast('Não foi possível ler a foto.', 'erro'); });
+      .then(salvarDraft).then(function () { rota(); reabrirCorrecao(); }).catch(function () { toast('Não foi possível ler a foto.', 'erro'); });
   }
 
   /* ================= VISITA: REVISÃO E ENVIO ================= */
   function htmlErros(d, erros) {
     if (!erros.length) return '';
-    return '<div class="alerta forte"><b>' + erros.length + ' ponto(s) impedem o envio:</b><ul>' + erros.slice(0, 40).map(function (e) { return '<li><button class="lnk" data-act="ir" data-h="/visita/' + d.id + '/b/' + e.bloco + '">' + esc(e.msg) + '</button></li>'; }).join('') + '</ul></div>';
+    return '<div class="alerta forte"><b>' + erros.length + ' ponto(s) impedem o envio — toque para corrigir aqui mesmo:</b><ul>' + erros.slice(0, 40).map(function (e) { return '<li>' + (e.item ? '<button class="lnk" data-act="corrigir" data-i="' + esc(e.item) + '">' + esc(e.msg) + '</button>' : '<button class="lnk" data-act="foco-bloco" data-b="' + esc(e.bloco) + '">' + esc(e.msg) + '</button>') + '</li>'; }).join('') + '</ul></div>';
   }
   function recalcRevisao() {
     var d = S.cur, box = $('#rv-erros'); if (!d || !box) return;
@@ -488,7 +519,7 @@
       o += '<div class="card"><div class="linha topo-b"><b>' + esc(bl.nome) + '</b><span class="nota ' + corClasse(cb.classificacao) + '">' + fmtNota(cb.nota) + '</span></div><div class="mut peq">' + cb.naoConformes + ' não conforme(s) · ' + cb.exigeMelhorias + ' exige(m) melhorias · ' + cb.naoAplica + ' N/A</div>';
       if (achados.length) {
         var a = d.acoes[bl.id] || (d.acoes[bl.id] = { descricao: '', responsavel: d.unidade.gerenteNome || '', prazo: maisDias(15) });
-        o += '<ul class="achados">' + achados.map(function (i) { var r = d.respostas[i.id]; return '<li><b>' + esc(i.codigo) + '</b> ' + esc(i.descricao) + ' <span class="tag ' + (r.resp === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(r.resp) + '</span><div class="mut peq">' + esc(r.obs) + '</div></li>'; }).join('') + '</ul>' +
+        o += '<ul class="achados">' + achados.map(function (i) { var r = d.respostas[i.id]; return '<li><b>' + esc(i.codigo) + '</b> ' + esc(i.descricao) + ' <span class="tag ' + (r.resp === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(r.resp) + '</span>' + (r.resp === 'Exige melhorias' ? '<textarea rows="2" class="em-obs' + (String(r.obs || '').trim() ? '' : ' falta') + '" placeholder="O que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(i.id) + '" id="em-' + esc(i.id) + '">' + esc(r.obs) + '</textarea>' : '<div class="mut peq">' + esc(r.obs) + '</div>') + '</li>'; }).join('') + '</ul>' +
           '<label>Plano de ação do bloco<textarea rows="2" data-bind="acao" data-b="' + bl.id + '" data-f="descricao" placeholder="O que será feito para corrigir">' + esc(a.descricao) + '</textarea></label>' +
           '<div class="duas"><label>Responsável<input data-bind="acao" data-b="' + bl.id + '" data-f="responsavel" value="' + esc(a.responsavel) + '"></label><label>Prazo<input type="date" data-bind="acao" data-b="' + bl.id + '" data-f="prazo" value="' + esc(a.prazo) + '"></label></div>';
       }
@@ -594,7 +625,7 @@
     else if (bind === 'acao') { var a = d.acoes[el.dataset.b] || (d.acoes[el.dataset.b] = {}); a[el.dataset.f] = el.value; }
     else if (bind === 'obsGeral') d.obsGeral = el.value;
     salvarDraftLento();
-    if (bind === 'acao') recalcRevisao();
+    if (bind === 'acao' || bind === 'obs' || bind === 'motivo') { var em = el.classList && el.classList.contains('em-obs'); if (em) el.classList.toggle('falta', !String(el.value).trim()); recalcRevisao(); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'lg-pin') ACOES.entrar(); });
 
