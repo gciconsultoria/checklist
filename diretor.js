@@ -3,7 +3,7 @@
   'use strict';
   var A = window.App, T = A.TELAS, AC = A.ACOES, S = A.S, esc = A.esc, topo = A.topo, render = A.render, toast = A.toast, modal = A.modal;
   var fmtNota = A.fmtNota, dataBR = A.dataBR, cc = A.corClasse;
-  var F = { cls: 'todos', per: 'tudo', pend: false, ord: 'pior', q: '' };
+  var F = { reg: 'todas', cls: 'todos', per: 'tudo', pend: false, ord: 'pior', q: '' };
   var CLS = [['todos', 'Todos'], ['Padrão', 'Padrão'], ['Boa operação', 'Boa operação'], ['Atenção', 'Atenção'], ['Correção necessária', 'Correção'], ['Crítico', 'Crítico'], ['sem', 'Sem visita']];
   var PER = [['tudo', 'Todo o período'], ['mes', 'Este mês'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias']];
 
@@ -40,13 +40,16 @@
   }
   function pintar(d) {
     var el = document.getElementById('dir-corpo'); if (!el) return;
-    var todos = d.unidades.map(resumoPosto);
+    var todos = d.unidades.filter(function (u) { return F.reg === 'todas' || u.regional === F.reg; }).map(resumoPosto);
     var comNota = todos.filter(function (r) { return r.ult && r.ult.nota !== null; });
     var media = comNota.length ? comNota.reduce(function (s, r) { return s + r.ult.nota; }, 0) / comNota.length : null;
     var crit = todos.filter(function (r) { return r.cls === 'Crítico' || r.cls === 'Correção necessária'; }).length;
-    var pend = d.unidades.reduce(function (s, u) { return s + u.pendenciasAbertas; }, 0);
+    var pend = todos.reduce(function (s, r) { return s + r.un.pendenciasAbertas; }, 0);
     var sem = todos.filter(function (r) { return !r.ult; }).length;
+    var regs = []; d.unidades.forEach(function (u) { if (regs.indexOf(u.regional) < 0) regs.push(u.regional); }); regs.sort();
+    if (F.reg !== 'todas' && regs.indexOf(F.reg) < 0) F.reg = 'todas';
     var lista = todos.filter(function (r) {
+      if (F.reg !== 'todas' && r.un.regional !== F.reg) return false;
       if (F.cls !== 'todos' && (F.cls === 'sem' ? !!r.ult : r.cls !== F.cls)) return false;
       if (F.pend && !r.un.pendenciasAbertas) return false;
       if (F.q && r.un.nome.toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
@@ -58,8 +61,8 @@
       var na = a.ult && a.ult.nota !== null ? a.ult.nota : (F.ord === 'melhor' ? -1 : 999), nb = b.ult && b.ult.nota !== null ? b.ult.nota : (F.ord === 'melhor' ? -1 : 999);
       return F.ord === 'melhor' ? nb - na : na - nb;
     });
-    el.innerHTML = '<div class="kpis"><div class="kpi"><b>' + fmtNota(media) + '</b><span>média da rede</span></div><div class="kpi"><b>' + d.unidades.length + '</b><span>postos</span></div><div class="kpi ' + (crit ? 'bad' : '') + '"><b>' + crit + '</b><span>críticos / correção</span></div><div class="kpi ' + (pend ? 'warn' : '') + '"><b>' + pend + '</b><span>pendências abertas</span></div><div class="kpi"><b>' + sem + '</b><span>sem visita</span></div></div>' +
-      '<div class="filtros"><input id="dir-q" type="search" placeholder="Buscar posto" value="' + esc(F.q) + '"><div class="chips-f">' + CLS.map(function (c) { return '<button class="chipf ' + (F.cls === c[0] ? 'on' : '') + '" data-act="dir-f" data-k="cls" data-v="' + esc(c[0]) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
+    el.innerHTML = '<div class="kpis"><div class="kpi"><b>' + fmtNota(media) + '</b><span>média da rede</span></div><div class="kpi"><b>' + todos.length + '</b><span>postos</span></div><div class="kpi ' + (crit ? 'bad' : '') + '"><b>' + crit + '</b><span>críticos / correção</span></div><div class="kpi ' + (pend ? 'warn' : '') + '"><b>' + pend + '</b><span>pendências abertas</span></div><div class="kpi"><b>' + sem + '</b><span>sem visita</span></div></div>' +
+      '<div class="filtros">' + (regs.length > 1 ? '<div class="chips-f regs">' + ['todas'].concat(regs).map(function (r) { return '<button class="chipf reg ' + (F.reg === r ? 'on' : '') + '" data-act="dir-f" data-k="reg" data-v="' + esc(r) + '">' + (r === 'todas' ? 'Rede toda' : esc(r)) + '</button>'; }).join('') + '</div>' : '') + '<input id="dir-q" type="search" placeholder="Buscar posto" value="' + esc(F.q) + '"><div class="chips-f">' + CLS.map(function (c) { return '<button class="chipf ' + (F.cls === c[0] ? 'on' : '') + '" data-act="dir-f" data-k="cls" data-v="' + esc(c[0]) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="linha"><select id="dir-per">' + PER.map(function (p) { return '<option value="' + p[0] + '"' + (F.per === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select><select id="dir-ord">' + [['pior', 'Pior nota primeiro'], ['melhor', 'Melhor nota primeiro'], ['antiga', 'Visita mais antiga'], ['nome', 'Nome']].map(function (p) { return '<option value="' + p[0] + '"' + (F.ord === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></div>' +
       '<label class="chk"><input type="checkbox" id="dir-pend"' + (F.pend ? ' checked' : '') + '> Só postos com pendências abertas</label></div>' +
       '<h2>Postos (' + lista.length + ')</h2>' +
