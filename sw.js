@@ -1,5 +1,5 @@
 /* Service worker: guarda o app para abrir sem internet e envia a fila em segundo plano. */
-var CACHE = 'checklist-shell-v9';
+var CACHE = 'checklist-shell-v10';
 var ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'score.js', 'config.js', 'admin.js', 'diretor.js', 'fotos.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'gci-simbolo.png', 'logo-gci.png', 'logo-gci-original.png', 'logos/logo-completa-para-fundo-azul.png', 'logos/logo-completa-para-fundo-claro.png', 'logos/simbolo-para-fundo-azul.png', 'logos/simbolo-para-fundo-claro.png'];
 importScripts('config.js', 'core.js');
 

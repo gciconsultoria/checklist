@@ -427,12 +427,9 @@
 
   /* ================= VISITA: BLOCO ================= */
   var BTN = [['Conforme', 'c'], ['Exige melhorias', 'e'], ['Não conforme', 'n'], ['N/A', 'a']];
-  /* obrigatoriedades do item (o que impede avançar de bloco) */
+  /* em campo, a única obrigatoriedade que trava o avanço é a foto do Não conforme auditável por foto */
   function errItem(i, r) {
-    if (!r || !r.resp) return 'Responda este item.';
-    if (r.resp === 'Não conforme' && i.foto && !(r.fotos || []).length) return 'Não conforme exige ao menos 1 foto.';
-    if (r.resp === 'Exige melhorias' && !String(r.obs || '').trim()) return 'Descreva no plano de ação do item o que precisa melhorar.';
-    if (r.resp === 'N/A' && !r.motivo) return 'Informe o motivo do N/A.';
+    if (r && r.resp === 'Não conforme' && i.foto && !(r.fotos || []).length) return 'Não conforme exige ao menos 1 foto.';
     return '';
   }
   ACOES.prox = function (el) {
@@ -442,7 +439,7 @@
     S.tent = S.tent || {}; S.tent[d.id + '|' + bl.id] = true;
     rota();
     setTimeout(function () { var x = document.querySelector('.item.pend'); if (x) x.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
-    toast('Faltam ' + faltam.length + ' item(ns) obrigatório(s) neste bloco.', 'erro');
+    toast('Falta a foto obrigatória em ' + faltam.length + ' item(ns) não conforme.', 'erro');
   };
   function telaBloco(d, blocoId) {
     var bl = d.checklist.blocos.filter(function (x) { return x.id === blocoId; })[0];
@@ -460,7 +457,6 @@
       o += '<div class="resp">' + BTN.map(function (x) { return '<button class="r-' + x[1] + (r.resp === x[0] ? ' sel' : '') + '" data-act="resp" data-i="' + esc(i.id) + '" data-v="' + x[0] + '">' + x[0] + '</button>'; }).join('') + '</div>';
       if (r.resp === 'N/A') o += '<select data-bind="motivo" data-i="' + esc(i.id) + '"><option value="">Motivo do N/A…</option>' + motivos.map(function (m) { return '<option' + (r.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>';
       if (exigeObs) o += '<textarea rows="2" placeholder="Observação (opcional)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
-      if (r.resp === 'Exige melhorias') o += '<textarea rows="2" class="em-obs' + (String(r.obs || '').trim() ? '' : ' falta') + '" placeholder="Plano de ação do item: o que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
       if (r.resp && r.resp !== 'N/A') {
         var obrig = r.resp === 'Não conforme' && i.foto;
         o += '<div class="fotos">' + (r.fotos || []).map(function (f) { return '<span class="foto"><img data-foto="' + f + '" alt="foto"><button data-act="del-foto" data-i="' + esc(i.id) + '" data-f="' + f + '" aria-label="Remover foto">×</button></span>'; }).join('') +
@@ -544,10 +540,12 @@
       var its = efetivoItens_(bl, d.tipo); if (!its.length) return;
       var cb = calc.blocos.filter(function (x) { return x.id === bl.id; })[0];
       var achados = its.filter(function (i) { var r = d.respostas[i.id].resp; return r === 'Não conforme' || r === 'Exige melhorias'; });
+      var nas = its.filter(function (i) { return d.respostas[i.id].resp === 'N/A'; });
       o += '<div class="card"><div class="linha topo-b"><b>' + esc(bl.nome) + '</b><span class="nota ' + corClasse(cb.classificacao) + '">' + fmtNota(cb.nota) + '</span></div><div class="mut peq">' + cb.naoConformes + ' não conforme(s) · ' + cb.exigeMelhorias + ' exige(m) melhorias · ' + cb.naoAplica + ' N/A</div>';
+      if (nas.length) o += '<ul class="achados">' + nas.map(function (i) { var r = d.respostas[i.id]; return '<li><b>' + esc(i.codigo) + '</b> ' + esc(i.descricao) + ' <span class="tag">N/A</span><select class="' + (r.motivo ? '' : 'falta') + '" data-bind="motivo" data-i="' + esc(i.id) + '"><option value="">Motivo do N/A (obrigatório)…</option>' + (d.rede.motivosNA || []).map(function (m) { return '<option' + (r.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></li>'; }).join('') + '</ul>';
       if (achados.length) {
         var a = d.acoes[bl.id] || (d.acoes[bl.id] = { descricao: '', responsavel: d.unidade.gerenteNome || '', prazo: maisDias(15) });
-        o += '<ul class="achados">' + achados.map(function (i) { var r = d.respostas[i.id]; return '<li><b>' + esc(i.codigo) + '</b> ' + esc(i.descricao) + ' <span class="tag ' + (r.resp === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(r.resp) + '</span>' + (r.resp === 'Exige melhorias' ? '<textarea rows="2" class="em-obs' + (String(r.obs || '').trim() ? '' : ' falta') + '" placeholder="O que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(i.id) + '" id="em-' + esc(i.id) + '">' + esc(r.obs) + '</textarea>' : '<div class="mut peq">' + esc(r.obs) + '</div>') + '</li>'; }).join('') + '</ul>' +
+        o += '<ul class="achados">' + achados.map(function (i) { var r = d.respostas[i.id]; return '<li><b>' + esc(i.codigo) + '</b> ' + esc(i.descricao) + ' <span class="tag ' + (r.resp === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(r.resp) + '</span>' + (r.resp === 'Exige melhorias' ? '<textarea rows="2" class="em-obs' + (String(r.obs || '').trim() ? '' : ' falta') + '" placeholder="Plano de ação: o que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(i.id) + '" id="em-' + esc(i.id) + '">' + esc(r.obs) + '</textarea>' : '<textarea rows="2" placeholder="Observação / plano de ação (opcional)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>') + '</li>'; }).join('') + '</ul>' +
           '<label>Plano de ação do bloco (opcional)<textarea rows="2" data-bind="acao" data-b="' + bl.id + '" data-f="descricao" placeholder="O que será feito para corrigir">' + esc(a.descricao) + '</textarea></label>' +
           '<div class="duas"><label>Responsável<input data-bind="acao" data-b="' + bl.id + '" data-f="responsavel" value="' + esc(a.responsavel) + '"></label><label>Prazo<input type="date" data-bind="acao" data-b="' + bl.id + '" data-f="prazo" value="' + esc(a.prazo) + '"></label></div>';
       }
