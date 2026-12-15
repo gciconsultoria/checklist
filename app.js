@@ -246,6 +246,7 @@
         return '<div class="item-lista"><button class="lnk" data-act="ir" data-h="/visita/' + d.id + '"><b>' + esc(d.unidadeNome) + '</b><div class="mut peq">' + dataBR(d.data) + ' · ' + esc(d.tipo) + ' · ' + progresso(d).feitos + '/' + progresso(d).total + ' itens</div>' + (d.erroEnvio ? '<div class="erro peq">' + esc(d.erroEnvio) + '</div>' : '') + '</button><button class="ico" data-act="apagar-rascunho" data-id="' + d.id + '" aria-label="Descartar">🗑</button></div>';
       }).join('');
     }
+    if (b.unidades.length) o += '<button class="btn sec bloco" data-act="ir" data-h="/regional">' + (b.user.cargo === 'Gerente de Varejo' ? '📊 Painel do Varejo (todos os postos)' : '📊 Acompanhar minha regional') + '</button>';
     var pend = b.pendencias.length;
     o += '<h2>Pendências abertas</h2><button class="item-lista" data-act="ir" data-h="/pendencias"><div><b>' + pend + ' ' + (pend === 1 ? 'item' : 'itens') + ' não conforme(s) ou a melhorar</b><div class="mut peq">Encerre quando resolvidos, sem precisar de nova visita.</div></div><span>›</span></button>';
     o += '<h2>Últimas visitas</h2>' + (b.historico.length ? b.historico.slice(0, 8).map(cartaoHistorico).join('') : '<p class="mut">Nenhuma visita registrada ainda.</p>');
