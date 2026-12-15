@@ -1,7 +1,7 @@
 /* Administração: painel, cadastros, personalização (master da rede) e modelo geral (desenvolvedor) */
 (function () {
   'use strict';
-  var A = window.App, T = A.TELAS, AC = A.ACOES, S = A.S, esc = A.esc, topo = A.topo, render = A.render, toast = A.toast, modal = A.modal, fechar = A.fechar;
+  var A = window.App, T = A.TELAS, AC = A.ACOES, S = A.S, esc = A.esc, topo = A.topo, render = A.render, toast = A.toast, modal = A.modal, fechar = A.fechar, ic = A.ic, grupo = A.grupo, nav = A.nav;
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   var CARGOS = ['Gerente de Área', 'Gerente de Varejo', 'Supervisor', 'Gerente de Unidade', 'Master'];
@@ -27,7 +27,7 @@
     var dev = papel() === 'dev';
     var itens = [['personalizar', 'Personalizar checklist', 'Pesos por item e bloco, itens ativos, o que entra na visita resumida'], ['t/Unidades', NOMES.Unidades, 'Endereço, coordenadas, gerente e atributos de cada posto'], ['t/Usuarios', NOMES.Usuarios, 'Cadastro, cargo, superior, PIN e unidades de cada pessoa'], ['t/Redes', NOMES.Redes, 'Faixas de classificação, valor do "Exige melhorias", motivos de N/A, e-mails, escopo'], ['t/Itens', 'Itens próprios da rede', 'Adicione itens que só a sua rede usa']];
     if (dev) itens = itens.concat([['t/Blocos', NOMES.Blocos + ' (modelo geral)', 'Estrutura do checklist de cada cargo'], ['t/Itens', NOMES.Itens + ' (modelo geral)', 'Itens, pesos padrão e critérios'], ['t/PersonalItens', NOMES.PersonalItens, 'Tabela bruta'], ['t/PersonalBlocos', NOMES.PersonalBlocos, 'Tabela bruta'], ['t/UsuarioUnidades', NOMES.UsuarioUnidades, 'Tabela bruta'], ['t/Config', NOMES.Config, 'Nome do sistema, endereço do app, versão do checklist, e-mail do desenvolvedor']]);
-    render('<main>' + topo(dev ? 'Administração (desenvolvedor)' : 'Administração da rede', '/') + itens.map(function (i) { return '<button class="item-lista" data-act="ir" data-h="/' + i[0] + '"><div><b>' + esc(i[1]) + '</b><div class="mut peq">' + esc(i[2]) + '</div></div><span>›</span></button>'; }).join('') + '</main>');
+    render('<main>' + topo(dev ? 'Cadastros (desenvolvedor)' : 'Cadastros e personalização') + grupo(itens.map(function (i) { return '<button class="item-lista" data-act="ir" data-h="/' + i[0] + '"><div><b>' + esc(i[1]) + '</b><div class="mut peq">' + esc(i[2]) + '</div></div>' + ic('seta','seta') + '</button>'; })) + '</main>' + nav('/admin'));
   };
 
   /* ---------- tabela genérica ---------- */
@@ -46,12 +46,12 @@
   function listar(r, filtro) {
     var tabela = r.tabela, f = String(filtro || '').toLowerCase();
     var linhas = r.linhas.filter(function (l) { return !f || JSON.stringify(l).toLowerCase().indexOf(f) >= 0; });
-    var o = '<main>' + topo(NOMES[tabela] || tabela, '/admin') + '<div class="linha"><input id="tb-busca" placeholder="Buscar…" value="' + esc(filtro) + '"><button class="btn" data-act="tb-novo" data-t="' + tabela + '">＋ Novo</button></div><div class="linha"><button class="btn sec" data-act="tb-importar" data-t="' + tabela + '">Importar planilha (colar)</button></div>';
+    var o = '<main>' + topo(NOMES[tabela] || tabela, '/admin') + '<div class="linha"><input id="tb-busca" placeholder="Buscar…" value="' + esc(filtro) + '"><button class="btn" data-act="tb-novo" data-t="' + tabela + '">' + ic('mais') + 'Novo</button></div><div class="linha"><button class="btn sec" data-act="tb-importar" data-t="' + tabela + '">Importar planilha (colar)</button></div>';
     o += '<p class="mut peq">' + linhas.length + ' registro(s)</p>';
     linhas.slice(0, 300).forEach(function (l, idx) {
       var sub = r.cols.filter(function (c) { return r.key.indexOf(c) < 0 && c !== 'Descricao' && l[c] !== '' && l[c] !== undefined; }).slice(0, 4).map(function (c) { return esc(c) + ': ' + esc(String(l[c]).substr(0, 40)); }).join(' · ');
       var incompleto = tabela === 'Unidades' && (!l.Endereco || l.Latitude === '' || l.Longitude === '' || !l.GerenteEmail);
-      o += '<button class="item-lista" data-act="tb-editar" data-t="' + tabela + '" data-i="' + r.linhas.indexOf(l) + '"><div><b>' + esc(titulo(tabela, l)) + '</b> ' + (incompleto ? '<span class="tag warn">cadastro incompleto</span>' : '') + (tabela === 'Itens' ? ' <span class="mut peq">' + esc(String(l.Descricao || '').substr(0, 70)) + '</span>' : '') + '<div class="mut peq">' + sub + '</div></div><span>›</span></button>';
+      o += '<button class="item-lista" data-act="tb-editar" data-t="' + tabela + '" data-i="' + r.linhas.indexOf(l) + '"><div><b>' + esc(titulo(tabela, l)) + '</b> ' + (incompleto ? '<span class="tag warn">cadastro incompleto</span>' : '') + (tabela === 'Itens' ? ' <span class="mut peq">' + esc(String(l.Descricao || '').substr(0, 70)) + '</span>' : '') + '<div class="mut peq">' + sub + '</div></div>' + ic('seta','seta') + '</button>';
     });
     render(o + '</main>', function () { $('#tb-busca').addEventListener('input', function (e) { var pos = e.target.value; listar(r, pos); var b = $('#tb-busca'); b.focus(); b.setSelectionRange(pos.length, pos.length); }); });
   }
@@ -197,7 +197,7 @@
       Core.chamar('adminSave', { tabela: tabela, row: row }).then(function () {
         var lista = pi ? pers.pi : pers.pb, ex = achar(lista, pi ? { RedeID: pers.rede, ItemID: pi } : { RedeID: pers.rede, BlocoID: pb });
         if (ex) Object.assign(ex, row); else lista.push(row);
-        var ok = $('#ps-ok'); if (ok) { ok.textContent = 'Salvo ✓'; setTimeout(function () { ok.textContent = ''; }, 1500); }
+        var ok = $('#ps-ok'); if (ok) { ok.textContent = 'Salvo'; setTimeout(function () { ok.textContent = ''; }, 1500); }
       }).catch(erro);
     }, 500);
   });
@@ -207,19 +207,19 @@
   function mesMais(m, n) { var p = m.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1); return d.getFullYear() + '-' + (d.getMonth() + 1 < 10 ? '0' : '') + (d.getMonth() + 1); }
   T.painel = function () {
     var dev = papel() === 'dev';
-    render('<main>' + topo('Painel de acompanhamento', '/') + '<p class="mut">Carregando…</p></main>');
+    render('<main>' + topo('Acompanhamento mensal', '/') + '<p class="mut">Carregando…</p></main>');
     var pre = dev && !painelEst.rede ? Core.chamar('adminList', { tabela: 'Redes' }).then(function (r) { painelEst.redes = r.linhas; painelEst.rede = r.linhas.length ? String(r.linhas[0].RedeID) : ''; }) : Promise.resolve();
     pre.then(function () { return Core.chamar('painel', { mes: painelEst.mes || undefined, redeId: painelEst.rede }); }).then(function (r) {
       painelEst.mes = r.mes;
-      var o = '<main>' + topo('Painel de acompanhamento', '/') + '<div class="linha"><button class="btn sec" data-act="mes" data-n="-1">‹</button><b class="centro-t">' + esc(r.mes) + '</b><button class="btn sec" data-act="mes" data-n="1">›</button></div>';
+      var o = '<main>' + topo('Acompanhamento mensal', '/') + '<div class="linha"><button class="btn sec" data-act="mes" data-n="-1" aria-label="Mês anterior">' + ic('voltar') + '</button><b class="centro-t">' + esc(r.mes) + '</b><button class="btn sec" data-act="mes" data-n="1" aria-label="Próximo mês">' + ic('seta') + '</button></div>';
       if (dev && painelEst.redes) o += '<label>Rede<select id="pn-rede">' + painelEst.redes.map(function (x) { return '<option value="' + esc(x.RedeID) + '"' + (String(x.RedeID) === painelEst.rede ? ' selected' : '') + '>' + esc(x.Nome) + '</option>'; }).join('') + '</select></label>';
       var falta = r.unidades.filter(function (u) { return u.completas < 1; }).length;
       o += '<div class="alerta ' + (falta ? 'forte' : 'ok') + '"><b>' + (falta ? falta + ' unidade(s) sem visita completa neste mês' : 'Todas as unidades com visita completa neste mês') + '</b></div>';
       r.unidades.forEach(function (u) {
-        o += '<div class="card"><div class="linha topo-b"><b>' + esc(u.nome) + '</b><span class="nota ' + A.corClasse(u.ultimaClass) + '">' + A.fmtNota(u.ultimaNota) + '</span></div><div class="peq">Completas: <b>' + u.completas + '</b> · Resumidas: <b>' + u.resumidas + '</b> · Pendências: <b>' + u.pendenciasAbertas + '</b> · Aceites pendentes: <b>' + u.aceitesPendentes + '</b></div><div class="mut peq">Última visita: ' + (u.ultimaData ? A.dataBR(u.ultimaData) + ' (' + esc(u.ultimaClass) + ')' : 'nenhuma') + '</div>' + (u.completas < 1 ? '<span class="tag bad">sem completa no mês</span> ' : '') + (!u.cadastroCompleto ? '<span class="tag warn">cadastro incompleto</span>' : '') + '</div>';
+        o += '<div class="card"><div class="linha topo-b"><b>' + esc(u.nome) + '</b><span class="nota ' + A.corClasse(u.ultimaClass) + '">' + A.fmtNota(u.ultimaNota) + '</span></div><div class="peq">' + u.completas + ' completa(s) · ' + u.resumidas + ' resumida(s) · ' + u.pendenciasAbertas + ' pendência(s) · ' + u.aceitesPendentes + ' aceite(s) pendente(s)</div><div class="mut peq">Última visita: ' + (u.ultimaData ? A.dataBR(u.ultimaData) + ' (' + esc(u.ultimaClass) + ')' : 'nenhuma') + '</div><div style="margin-top:6px">' + (u.completas < 1 ? '<span class="tag bad">sem completa no mês</span> ' : '') + (!u.cadastroCompleto ? '<span class="tag warn">cadastro incompleto</span>' : '') + '</div></div>';
       });
       render(o + '</main>', function () { var s = $('#pn-rede'); if (s) s.addEventListener('change', function () { painelEst.rede = s.value; T.painel(); }); });
-    }).catch(function (e) { render('<main>' + topo('Painel de acompanhamento', '/') + '<p class="erro">' + (e.offline ? 'Esta tela precisa de internet.' : esc(e.erro)) + '</p></main>'); });
+    }).catch(function (e) { render('<main>' + topo('Acompanhamento mensal', '/') + '<p class="erro">' + (e.offline ? 'Esta tela precisa de internet.' : esc(e.erro)) + '</p></main>'); });
   };
   AC.mes = function (el) { painelEst.mes = mesMais(painelEst.mes, Number(el.dataset.n)); T.painel(); };
 

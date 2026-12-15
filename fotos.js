@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var A = window.App, T = A.TELAS, AC = A.ACOES, S = A.S, esc = A.esc, topo = A.topo, render = A.render, toast = A.toast, modal = A.modal;
-  var idb = Core.idb, dataBR = A.dataBR;
+  var idb = Core.idb, dataBR = A.dataBR, ic = A.ic, grupo = A.grupo, nav = A.nav;
   var CATS = ['Exposição de produtos', 'Precificação', 'Reposição', 'Pilhas promocionais', 'Produtos próximos da validade', 'Geral / outro'];
   var rimg = {};
 
@@ -22,14 +22,14 @@
       if (!d.unidadeId && us.length === 1) d.unidadeId = us[0].id;
       var antes = d.fotos.filter(function (f) { return f.momento === 'Chegada'; }), dep = d.fotos.filter(function (f) { return f.momento === 'Saída'; });
       var o = '<main>' + topo('Registro fotográfico', '/');
-      o += '<p class="mut peq">Complementar ao checklist: registre como a filial estava na chegada e como ficou na saída (exposição, precificação, reposição, promoções, validade). Fica salvo no Drive, organizado pelo dia.</p>';
+      o += '<p class="mut peq">Complementar ao checklist: como a filial estava na chegada e como ficou na saída. Fica salvo no Drive, organizado pelo dia.</p>';
       o += '<label>Filial<select data-fr="unidadeId"><option value="">Escolha a filial…</option>' + us.map(function (u) { return '<option value="' + esc(u.id) + '"' + (d.unidadeId === u.id ? ' selected' : '') + '>' + esc(u.nome) + '</option>'; }).join('') + '</select></label>';
       o += '<div class="chips-f seg"><button class="chipf' + (d.momento === 'Chegada' ? ' on' : '') + '" data-act="fr-mom" data-v="Chegada">Chegada (antes) · ' + antes.length + '</button><button class="chipf' + (d.momento === 'Saída' ? ' on' : '') + '" data-act="fr-mom" data-v="Saída">Saída (depois) · ' + dep.length + '</button></div>';
       o += '<label>O que está registrando<select data-fr="cat">' + CATS.map(function (c) { return '<option' + (d.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>';
       o += '<label>Legenda (opcional)<input data-fr="legenda" value="' + esc(d.legenda) + '" placeholder="Ex.: gôndola de biscoitos, ponta de gôndola"></label>';
-      o += '<div class="linha"><label class="btn grande">📷 Tirar foto<input type="file" accept="image/*" capture="environment" data-act-change="fr-add" hidden></label><label class="btn sec grande">🖼 Galeria<input type="file" accept="image/*" multiple data-act-change="fr-add" hidden></label></div>';
+      o += '<div class="linha"><label class="btn grande">' + ic('camera') + 'Tirar foto<input type="file" accept="image/*" capture="environment" data-act-change="fr-add" hidden></label><label class="btn sec grande">' + ic('foto') + 'Galeria<input type="file" accept="image/*" multiple data-act-change="fr-add" hidden></label></div>';
       [['Chegada (antes)', antes], ['Saída (depois)', dep]].forEach(function (g) {
-        o += '<h2>' + g[0] + '</h2>' + (g[1].length ? '<div class="galeria">' + g[1].map(function (f) { return '<figure><img data-foto="' + f.id + '" alt=""><figcaption>' + esc(f.cat) + (f.legenda ? ' · ' + esc(f.legenda) : '') + '</figcaption><button class="x" data-act="fr-del" data-f="' + f.id + '" aria-label="Remover">×</button></figure>'; }).join('') + '</div>' : '<p class="mut peq">Nenhuma foto ainda.</p>');
+        o += '<h2>' + g[0] + '</h2>' + (g[1].length ? '<div class="galeria">' + g[1].map(function (f) { return '<figure><img data-foto="' + f.id + '" alt=""><figcaption>' + esc(f.cat) + (f.legenda ? ' · ' + esc(f.legenda) : '') + '</figcaption><button class="x" data-act="fr-del" data-f="' + f.id + '" aria-label="Remover">' + ic('x') + '</button></figure>'; }).join('') + '</div>' : '<p class="mut peq">Nenhuma foto ainda.</p>');
       });
       o += '<label>Observação (opcional)<textarea rows="2" data-fr="obs" placeholder="O que foi feito na filial nesta visita">' + esc(d.obs) + '</textarea></label>';
       o += '<button class="btn grande bloco" data-act="fr-fim">Finalizar registro</button><p class="mut peq">Precisa de ao menos uma foto de chegada e uma de saída. Gera o PDF, salva no Drive e libera para a direção e gerentes de área.</p></main>';
@@ -69,17 +69,18 @@
   /* ---------------- galeria (todos, exceto gerente de unidade) ---------------- */
   T.fotos = function () {
     var us = S.boot.unidades, q = S.fotoUn || '';
-    render('<main>' + topo('Fotos do Varejo', '/') + '<p class="mut">Carregando…</p></main>');
+    render('<main>' + topo('Fotos do Varejo') + '<div class="sk"></div><div class="sk"></div></main>' + nav('/fotos'));
     Core.chamar('registroLista', q ? { unidadeId: q } : {}).then(function (r) {
-      var o = '<main>' + topo('Fotos do Varejo', '/') + '<p class="mut peq">Registro de como cada filial ficou na saída do Gerente de Varejo, por visita.</p>';
-      o += '<label>Filial<select data-act-change="fotos-un"><option value="">Todas</option>' + us.map(function (u) { return '<option value="' + esc(u.id) + '"' + (q === u.id ? ' selected' : '') + '>' + esc(u.nome) + '</option>'; }).join('') + '</select></label>';
-      if (ehVarejo()) o += '<button class="btn bloco" data-act="ir" data-h="/regfoto">📸 Novo registro fotográfico</button>';
-      if (!r.registros.length) o += '<p class="mut">Nenhum registro finalizado ainda.</p>';
-      r.registros.forEach(function (g) {
-        o += '<div class="card"><div class="linha topo-b"><b>' + esc(g.unidade) + '</b><span class="mut peq">' + dataBR(g.data) + '</span></div><div class="mut peq">' + esc(g.usuario) + ' · ' + g.antes + ' antes · ' + g.depois + ' depois</div><div class="linha"><button class="btn" data-act="ir" data-h="/fotosver/' + esc(g.id) + '">Ver fotos finalizadas</button>' + (g.pdfUrl ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(g.pdfUrl) + '">PDF</a>' : '') + (g.pastaUrl ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(g.pastaUrl) + '">Drive</a>' : '') + '</div></div>';
-      });
-      render(o + '</main>');
-    }).catch(function (e) { render('<main>' + topo('Fotos do Varejo', '/') + '<p class="erro">' + (e.offline ? 'Conecte-se à internet para ver as fotos.' : esc(e.erro || 'Erro')) + '</p></main>'); });
+      var o = '<main>' + topo('Fotos do Varejo');
+      if (ehVarejo()) o += '<button class="btn bloco" data-act="ir" data-h="/regfoto">' + ic('camera') + 'Novo registro fotográfico</button>';
+      o += '<label>Filial<select data-act-change="fotos-un"><option value="">Todas as filiais</option>' + us.map(function (u) { return '<option value="' + esc(u.id) + '"' + (q === u.id ? ' selected' : '') + '>' + esc(u.nome) + '</option>'; }).join('') + '</select></label>';
+      o += '<h2>Como cada filial ficou na saída · ' + r.registros.length + '</h2>';
+      o += grupo(r.registros.map(function (g) {
+        return '<div class="item-lista" style="flex-wrap:wrap"><div><b>' + esc(g.unidade) + '</b><div class="mut peq">' + dataBR(g.data) + ' · ' + esc(g.usuario) + ' · ' + g.antes + ' antes, ' + g.depois + ' depois</div></div>' +
+          '<div style="display:flex;gap:8px;width:100%"><button class="btn" style="flex:1;min-height:42px" data-act="ir" data-h="/fotosver/' + esc(g.id) + '">Ver fotos finalizadas</button>' + (g.pdfUrl ? '<a class="btn sec" style="min-height:42px" target="_blank" rel="noopener" href="' + esc(g.pdfUrl) + '">PDF</a>' : '') + (g.pastaUrl ? '<a class="btn sec" style="min-height:42px" target="_blank" rel="noopener" href="' + esc(g.pastaUrl) + '">Drive</a>' : '') + '</div></div>';
+      }), 'Nenhum registro finalizado ainda.');
+      render(o + '</main>' + nav('/fotos'));
+    }).catch(function (e) { render('<main>' + topo('Fotos do Varejo') + '<div class="alerta forte">' + (e.offline ? 'Conecte-se à internet para ver as fotos.' : esc(e.erro || 'Erro')) + '</div></main>' + nav('/fotos')); });
   };
   AC['fotos-un'] = function (el) { S.fotoUn = el.value; T.fotos(); };
   document.addEventListener('change', function (e) { var el = e.target; if (el && el.dataset && el.dataset.actChange === 'fotos-un') { S.fotoUn = el.value; T.fotos(); } });
@@ -89,7 +90,7 @@
     render('<main>' + topo('Fotos da visita', '/fotos') + '<p class="mut">Carregando…</p></main>');
     Core.chamar('registroDetalhe', { registroId: id }).then(function (r) {
       var g = r.registro, o = '<main>' + topo(g.unidade, '/fotos') + '<div class="mut peq">' + dataBR(g.data) + ' · ' + esc(g.usuario) + '</div>' + (g.obs ? '<p>' + esc(g.obs) + '</p>' : '');
-      o += '<div class="linha">' + (g.pdfUrl ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(g.pdfUrl) + '">PDF</a>' : '') + (g.pastaUrl ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(g.pastaUrl) + '">Pasta no Drive</a>' : '') + '</div>';
+      o += '<div class="linha">' + (g.pdfUrl ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(g.pdfUrl) + '">' + ic('pdf') + 'PDF</a>' : '') + (g.pastaUrl ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(g.pastaUrl) + '">' + ic('pasta') + 'Pasta no Drive</a>' : '') + '</div>';
       [['Chegada', 'Chegada (antes)'], ['Saída', 'Saída (depois)']].forEach(function (m) {
         var fs = r.fotos.filter(function (f) { return f.momento === m[0]; });
         o += '<h2>' + m[1] + ' · ' + fs.length + '</h2><div class="galeria">' + fs.map(function (f) { return '<figure><img data-rimg="' + esc(f.id) + '" alt="" data-act="fr-zoom"><figcaption>' + esc(f.categoria) + (f.legenda ? ' · ' + esc(f.legenda) : '') + '</figcaption></figure>'; }).join('') + '</div>';
