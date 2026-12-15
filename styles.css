@@ -83,3 +83,14 @@ textarea.falta{border-color:#b91c1c;background:#fff5f5}
 .filtros .linha select{flex:1}.linha-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.linha-atalhos .btn{flex:1}
 .kpi em{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--az)}.kpi.sel{border-color:var(--az)}.kpi b small{font-size:12px;font-weight:400;color:#6b7280}
 .rot{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;margin:6px 0 4px}.chips-f.seg .chipf{flex:1;text-align:center}
+
+/* bloqueio de avanço e registro fotográfico */
+.item.pend{border-left:4px solid #b91c1c;background:rgba(185,28,28,.06)}
+.obrig{color:#b91c1c;font-weight:600;font-size:.85rem;margin-top:6px}
+.card.reservado{border:1px dashed var(--az)}
+.galeria{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.galeria figure{margin:0;position:relative}
+.galeria img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#e5e7eb}
+.galeria figcaption{font-size:.75rem;color:#6b7280;margin-top:2px}
+.galeria .x{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:rgba(0,0,0,.6);color:#fff}
+a.btn{text-decoration:none;display:inline-block;text-align:center}

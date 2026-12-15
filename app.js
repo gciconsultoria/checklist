@@ -72,12 +72,16 @@
   function render(html, depois) {
     if (S.boot) { aplicarMarca(S.boot.rede); idb.put('kv', 'marca', S.boot.rede && MARCA.rede ? S.boot.rede : null).catch(function () { }); }
     var y = window.scrollY;
+    if (S.rh !== location.hash) { y = 0; S.rh = location.hash; }
     app.innerHTML = html;
     if (depois) depois();
     carregarFotos();
     window.scrollTo(0, y);
   }
   window.App.render = render;
+  window.App.comprimir = function (f) { return comprimir(f); };
+  window.App.sincronizar = function (x) { return sincronizar(x); };
+  window.App.carregarFotos = function () { return carregarFotos(); };
   function ir(h) { if (location.hash === '#' + h) rota(); else location.hash = h; }
   window.App.ir = ir;
 
@@ -95,7 +99,7 @@
   /* ---------- estado local ---------- */
   function atualizarLocal() {
     return Promise.all([idb.all('queue'), idb.all('drafts')]).then(function (r) {
-      S.fila = r[0].filter(function (q) { return q.tipo !== 'foto'; }); S.drafts = r[1];
+      S.fila = r[0].filter(function (q) { return q.tipo !== 'foto' && q.tipo !== 'regfoto'; }); S.drafts = r[1];
     });
   }
   function salvarDraft() { if (!S.cur) return Promise.resolve(); S.cur.atualizadoEm = Date.now(); return idb.put('drafts', S.cur.id, S.cur); }
@@ -246,6 +250,8 @@
         return '<div class="item-lista"><button class="lnk" data-act="ir" data-h="/visita/' + d.id + '"><b>' + esc(d.unidadeNome) + '</b><div class="mut peq">' + dataBR(d.data) + ' · ' + esc(d.tipo) + ' · ' + progresso(d).feitos + '/' + progresso(d).total + ' itens</div>' + (d.erroEnvio ? '<div class="erro peq">' + esc(d.erroEnvio) + '</div>' : '') + '</button><button class="ico" data-act="apagar-rascunho" data-id="' + d.id + '" aria-label="Descartar">🗑</button></div>';
       }).join('');
     }
+    if (b.unidades.length && window.App.ehVarejo && window.App.ehVarejo()) o += '<button class="btn bloco" data-act="ir" data-h="/regfoto">📸 Registro fotográfico da visita (antes e depois)</button>';
+    if (b.unidades.length) o += '<button class="btn sec bloco" data-act="ir" data-h="/fotos">🖼 Fotos do Varejo (antes e depois)</button>';
     if (b.unidades.length) o += '<button class="btn sec bloco" data-act="ir" data-h="/regional">' + (b.user.cargo === 'Gerente de Varejo' ? '📊 Painel do Varejo (todos os postos)' : '📊 Acompanhar minha regional') + '</button>';
     var pend = b.pendencias.length;
     o += '<h2>Pendências abertas</h2><button class="item-lista" data-act="ir" data-h="/pendencias"><div><b>' + pend + ' ' + (pend === 1 ? 'item' : 'itens') + ' não conforme(s) ou a melhorar</b><div class="mut peq">Encerre quando resolvidos, sem precisar de nova visita.</div></div><span>›</span></button>';
@@ -421,30 +427,50 @@
 
   /* ================= VISITA: BLOCO ================= */
   var BTN = [['Conforme', 'c'], ['Exige melhorias', 'e'], ['Não conforme', 'n'], ['N/A', 'a']];
+  /* obrigatoriedades do item (o que impede avançar de bloco) */
+  function errItem(i, r) {
+    if (!r || !r.resp) return 'Responda este item.';
+    if (r.resp === 'Não conforme' && i.foto && !(r.fotos || []).length) return 'Não conforme exige ao menos 1 foto.';
+    if (r.resp === 'Exige melhorias' && !String(r.obs || '').trim()) return 'Descreva no plano de ação do item o que precisa melhorar.';
+    if (r.resp === 'N/A' && !r.motivo) return 'Informe o motivo do N/A.';
+    return '';
+  }
+  ACOES.prox = function (el) {
+    var d = S.cur, bl = d.checklist.blocos.filter(function (x) { return x.id === el.dataset.b; })[0];
+    var faltam = efetivoItens_(bl, d.tipo).filter(function (i) { return errItem(i, d.respostas[i.id]); });
+    if (!faltam.length) return ir(el.dataset.h);
+    S.tent = S.tent || {}; S.tent[d.id + '|' + bl.id] = true;
+    rota();
+    setTimeout(function () { var x = document.querySelector('.item.pend'); if (x) x.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+    toast('Faltam ' + faltam.length + ' item(ns) obrigatório(s) neste bloco.', 'erro');
+  };
   function telaBloco(d, blocoId) {
     var bl = d.checklist.blocos.filter(function (x) { return x.id === blocoId; })[0];
     if (!bl) return ir('/visita/' + d.id);
     var its = efetivoItens_(bl, d.tipo), idx = d.checklist.blocos.indexOf(bl);
+    var tent = !!(S.tent && S.tent[d.id + '|' + bl.id]);
     var motivos = d.rede.motivosNA;
     var o = '<main>' + topo(bl.nome, '/visita/' + d.id);
     if (bl.glossario) o += '<details class="gloss"><summary>O que avaliar neste bloco</summary><p>' + esc(bl.glossario) + '</p></details>';
     var abertas = pendenciasAbertasDa(d.unidadeId).reduce(function (m, x) { m[x.itemId] = x; return m; }, {});
     its.forEach(function (i) {
-      var r = d.respostas[i.id], erro = '';
+      var r = d.respostas[i.id], erro = errItem(i, r);
       var exigeObs = r.resp === 'Não conforme';
-      o += '<section class="item" data-i="' + esc(i.id) + '"><div class="cod">' + esc(i.codigo) + ' <span class="peso">peso ' + i.peso + '</span></div><div class="desc">' + esc(i.descricao) + '</div>' + (abertas[i.id] ? '<div class="badge-pend">⚠ Ficou ' + esc(abertas[i.id].resposta.toLowerCase()) + ' na visita anterior: ' + esc(abertas[i.id].obs) + '</div>' : '') + (i.verificar ? '<div class="ver"><b>Como verificar:</b> ' + esc(i.verificar) + '</div>' : '') + (i.criterio ? '<div class="crit"><b>Conforme quando:</b> ' + esc(i.criterio) + '</div>' : '');
+      o += '<section class="item' + (tent && erro ? ' pend' : '') + '" data-i="' + esc(i.id) + '"><div class="cod">' + esc(i.codigo) + ' <span class="peso">peso ' + i.peso + '</span></div><div class="desc">' + esc(i.descricao) + '</div>' + (abertas[i.id] ? '<div class="badge-pend">⚠ Ficou ' + esc(abertas[i.id].resposta.toLowerCase()) + ' na visita anterior: ' + esc(abertas[i.id].obs) + '</div>' : '') + (i.verificar ? '<div class="ver"><b>Como verificar:</b> ' + esc(i.verificar) + '</div>' : '') + (i.criterio ? '<div class="crit"><b>Conforme quando:</b> ' + esc(i.criterio) + '</div>' : '');
       o += '<div class="resp">' + BTN.map(function (x) { return '<button class="r-' + x[1] + (r.resp === x[0] ? ' sel' : '') + '" data-act="resp" data-i="' + esc(i.id) + '" data-v="' + x[0] + '">' + x[0] + '</button>'; }).join('') + '</div>';
       if (r.resp === 'N/A') o += '<select data-bind="motivo" data-i="' + esc(i.id) + '"><option value="">Motivo do N/A…</option>' + motivos.map(function (m) { return '<option' + (r.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select>';
       if (exigeObs) o += '<textarea rows="2" placeholder="Observação (opcional)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
+      if (r.resp === 'Exige melhorias') o += '<textarea rows="2" class="em-obs' + (String(r.obs || '').trim() ? '' : ' falta') + '" placeholder="Plano de ação do item: o que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(i.id) + '">' + esc(r.obs) + '</textarea>';
       if (r.resp && r.resp !== 'N/A') {
         var obrig = r.resp === 'Não conforme' && i.foto;
         o += '<div class="fotos">' + (r.fotos || []).map(function (f) { return '<span class="foto"><img data-foto="' + f + '" alt="foto"><button data-act="del-foto" data-i="' + esc(i.id) + '" data-f="' + f + '" aria-label="Remover foto">×</button></span>'; }).join('') +
           '<label class="add-foto' + (obrig && !(r.fotos || []).length ? ' falta' : '') + '">📷 ' + (obrig && !(r.fotos || []).length ? 'Foto obrigatória' : (r.fotos || []).length ? 'Mais fotos' : 'Foto') + '<input type="file" accept="image/*" capture="environment" multiple data-act-change="add-foto" data-i="' + esc(i.id) + '" hidden></label></div>';
       }
+      if (tent && erro) o += '<div class="obrig">⚠ ' + esc(erro) + '</div>';
       o += '</section>';
     });
     var ant = d.checklist.blocos[idx - 1], prox = d.checklist.blocos[idx + 1];
-    o += '<div class="linha nav">' + (ant ? '<button class="btn sec" data-act="ir" data-h="/visita/' + d.id + '/b/' + ant.id + '">‹ Anterior</button>' : '<span></span>') + (prox ? '<button class="btn" data-act="ir" data-h="/visita/' + d.id + '/b/' + prox.id + '">Próximo ›</button>' : '<button class="btn" data-act="ir" data-h="/visita/' + d.id + '/revisar">Revisar</button>') + '</div></main>';
+    o += '<div class="linha nav">' + (ant ? '<button class="btn sec" data-act="ir" data-h="/visita/' + d.id + '/b/' + ant.id + '">‹ Anterior</button>' : '<span></span>') + (prox ? '<button class="btn" data-act="prox" data-b="' + bl.id + '" data-h="/visita/' + d.id + '/b/' + prox.id + '">Próximo ›</button>' : '<button class="btn" data-act="prox" data-b="' + bl.id + '" data-h="/visita/' + d.id + '/revisar">Revisar</button>') + '</div></main>';
     render(o);
   }
   /* ---- corrigir um ponto que impede o envio, sem sair da tela de revisão ---- */
@@ -522,12 +548,12 @@
       if (achados.length) {
         var a = d.acoes[bl.id] || (d.acoes[bl.id] = { descricao: '', responsavel: d.unidade.gerenteNome || '', prazo: maisDias(15) });
         o += '<ul class="achados">' + achados.map(function (i) { var r = d.respostas[i.id]; return '<li><b>' + esc(i.codigo) + '</b> ' + esc(i.descricao) + ' <span class="tag ' + (r.resp === 'Não conforme' ? 'bad' : 'warn') + '">' + esc(r.resp) + '</span>' + (r.resp === 'Exige melhorias' ? '<textarea rows="2" class="em-obs' + (String(r.obs || '').trim() ? '' : ' falta') + '" placeholder="O que precisa melhorar (obrigatório)" data-bind="obs" data-i="' + esc(i.id) + '" id="em-' + esc(i.id) + '">' + esc(r.obs) + '</textarea>' : '<div class="mut peq">' + esc(r.obs) + '</div>') + '</li>'; }).join('') + '</ul>' +
-          '<label>Plano de ação do bloco<textarea rows="2" data-bind="acao" data-b="' + bl.id + '" data-f="descricao" placeholder="O que será feito para corrigir">' + esc(a.descricao) + '</textarea></label>' +
+          '<label>Plano de ação do bloco (opcional)<textarea rows="2" data-bind="acao" data-b="' + bl.id + '" data-f="descricao" placeholder="O que será feito para corrigir">' + esc(a.descricao) + '</textarea></label>' +
           '<div class="duas"><label>Responsável<input data-bind="acao" data-b="' + bl.id + '" data-f="responsavel" value="' + esc(a.responsavel) + '"></label><label>Prazo<input type="date" data-bind="acao" data-b="' + bl.id + '" data-f="prazo" value="' + esc(a.prazo) + '"></label></div>';
       }
       o += '</div>';
     });
-    o += '<label>Observação geral da visita<textarea rows="3" data-bind="obsGeral">' + esc(d.obsGeral) + '</textarea></label>';
+    o += '<div class="card reservado"><b>🔒 Relato reservado à direção</b><p class="mut peq">Comunicado entre você e a direção sobre a operação do posto, para registro interno: o que você quiser pontuar sobre a gestão, o clima, o que observou além do checklist. <b>Não vai para o gerente do posto</b>; fica no anexo enviado à direção e a você, e arquivado no Drive para o seu acompanhamento.</p><textarea rows="5" data-bind="obsGeral" placeholder="Breve relato da visita (opcional)">' + esc(d.obsGeral) + '</textarea></div>';
     o += '<button class="btn grande bloco" data-act="enviar" ' + (erros.length ? 'disabled' : '') + '>Finalizar e enviar</button><p class="mut peq">Depois de enviar não é possível alterar. ' + (S.online ? '' : 'Você está offline: o envio acontece sozinho quando houver internet.') + '</p></main>';
     render(o);
   }
@@ -637,7 +663,7 @@
     var antes = JSON.stringify(S.boot) + S.fila.length;
     return Core.processQueue().then(atualizarLocal).then(function () {
       if (S.sess) return Core.atualizarBoot().then(function (b) { S.boot = b; }).catch(function (e) { if (e.auth) { S.sess = null; idb.del('kv', 'session'); } });
-    }).then(function () { if (avisar) toast('Sincronizado.'); if (!/\/(visita|admin|nova|antes|liberacao)/.test(location.hash) && (avisar || antes !== JSON.stringify(S.boot) + S.fila.length)) rota(); });
+    }).then(function () { if (avisar) toast('Sincronizado.'); if (!/\/(visita|admin|nova|antes|liberacao|regfoto)/.test(location.hash) && (avisar || antes !== JSON.stringify(S.boot) + S.fila.length)) rota(); });
   }
   window.addEventListener('online', function () { S.online = true; sincronizar(); });
   window.addEventListener('offline', function () { S.online = false; if (!/\/(visita|admin|nova)/.test(location.hash)) rota(); });

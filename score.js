@@ -67,11 +67,6 @@ function validarVisita(checklist, tipo, respostas, acoes, fotos) {
         if (!r.motivo) erros.push({ bloco: b.id, item: i.id, msg: rot + ': N/A exige motivo' });
       }
     });
-    if (temAchado) {
-      var a = (acoes || {})[b.id];
-      if (!a || !String(a.descricao || '').trim() || !String(a.responsavel || '').trim() || !a.prazo)
-        erros.push({ bloco: b.id, item: null, msg: b.nome + ': plano de ação do bloco incompleto (descrição, responsável e prazo)' });
-    }
   });
   return erros;
 }

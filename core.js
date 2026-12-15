@@ -96,6 +96,15 @@
           .then(function () { return atualizarBoot().catch(function () { }); });
       });
     }
+    if (it.tipo === 'regfoto') {
+      return idb.get('fotos', it.payload.fotoId).then(function (blob) {
+        if (!blob) return null;
+        return blobParaBase64(blob).then(function (b64) {
+          return chamar('registroFoto', Object.assign({ b64: b64, mime: blob.type || 'image/jpeg' }, it.payload));
+        }).then(function () { return idb.del('fotos', it.payload.fotoId); });
+      });
+    }
+    if (it.tipo === 'regfim') return chamar('registroFinalizar', it.payload).then(function (r) { return idb.put('kv', 'regok:' + it.payload.registroId, { r: r, em: Date.now() }); });
     if (it.tipo === 'pendencia') return chamar('resolverPendencia', it.payload);
     if (it.tipo === 'sugestao') return chamar('sugestao', it.payload);
     return Promise.resolve();

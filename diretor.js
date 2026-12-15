@@ -64,6 +64,7 @@
     var b = S.boot, drive = b.rede && b.rede.pastaDriveUrl; S.dirBase = '/'; iniciar();
     render('<main>' + topo(b.sistema.nome) + '<h2>Olá, ' + esc(b.user.nome) + '</h2>' +
       (drive ? '<a class="btn grande bloco drive" target="_blank" rel="noopener" href="' + esc(drive) + '">📁 Abrir pasta da rede no Drive<small>todas as auditorias, por posto</small></a>' : '') +
+      '<button class="btn sec grande bloco" data-act="ir" data-h="/fotos">🖼 Fotos do Varejo (antes e depois)</button>' +
       '<div id="dir-corpo"><p class="mut">Carregando visão da rede…</p></div>' +
       '<div class="linha-atalhos"><button class="btn sec" data-act="ir" data-h="/painel">Painel do mês</button><button class="btn sec" data-act="ir" data-h="/pendencias">Pendências (' + b.pendencias.length + ')</button><button class="btn sec" data-act="ir" data-h="/admin">Cadastros</button></div></main>');
     carregar(true).then(pintar).catch(falhaCorpo);
@@ -71,7 +72,7 @@
   T.regional = function () {
     var b = S.boot; S.dirBase = '/regional'; iniciar();
     var titulo = b.user.cargo === 'Gerente de Varejo' ? 'Painel do Varejo' : 'Minha regional';
-    render('<main>' + topo(titulo, '/') + '<div class="navdir"><button class="btn sec" data-act="ir" data-h="/">⌂ Início</button></div><div id="dir-corpo"><p class="mut">Carregando…</p></div></main>');
+    render('<main>' + topo(titulo, '/') + '<div class="navdir"><button class="btn sec" data-act="ir" data-h="/">⌂ Início</button><button class="btn sec" data-act="ir" data-h="/fotos">🖼 Fotos do Varejo</button></div><div id="dir-corpo"><p class="mut">Carregando…</p></div></main>');
     carregar(true).then(pintar).catch(falhaCorpo);
   };
   function falhaCorpo(e) { var c = document.getElementById('dir-corpo'); if (c) c.innerHTML = '<p class="erro">' + (e.offline ? 'Sem conexão. Esta tela precisa de internet.' : esc(e.erro)) + '</p>'; }
